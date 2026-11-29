@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Create account — QURIO AI</title><link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/components.css"><link rel="stylesheet" href="css/auth.css"></head>
+<body class="auth-page">
+  <aside class="auth-visual"><a class="brand auth-brand" href="index.html"><span class="brand-mark"><i data-lucide="sparkles"></i></span><span>QURIO <b>AI</b></span></a><div class="auth-art" aria-hidden="true"></div><div class="auth-quote"><span class="eyebrow">Ask. Explore. Master.</span><blockquote>Your next chapter starts here.</blockquote><p>Small steps every day lead to extraordinary results.</p></div></aside>
+  <main class="auth-panel"><section class="auth-card" id="registerCard" aria-labelledby="registerTitle">
+    <div class="auth-card-header"><span class="eyebrow">Join QURIO AI</span><h1 id="registerTitle">Your learning journey begins here.</h1><p>One account. Smarter learning. Unlimited possibilities.</p></div>
+    <div class="auth-alert" id="registerAlert" role="alert"></div>
+    <form class="auth-form" id="registerForm" novalidate>
+      <div class="auth-field"><label for="fullName">Full name</label><div class="auth-input-wrap"><span class="auth-input-icon"><i data-lucide="user"></i></span><input id="fullName" name="name" type="text" autocomplete="name" placeholder="Your full name" required></div><span class="auth-error" id="fullNameError"></span></div>
+      <div class="auth-field"><label for="registerEmail">Email address</label><div class="auth-input-wrap"><span class="auth-input-icon"><i data-lucide="mail"></i></span><input id="registerEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" required></div><span class="auth-error" id="registerEmailError"></span></div>
+      <div class="auth-field"><label for="registerPassword">Password</label><div class="auth-input-wrap"><span class="auth-input-icon"><i data-lucide="lock-keyhole"></i></span><input id="registerPassword" name="password" type="password" autocomplete="new-password" placeholder="Create a strong password" required><button class="icon-button password-toggle" type="button" data-toggle-password="registerPassword" aria-label="Show password"><i data-lucide="eye"></i></button></div><div class="password-strength"><div class="strength-bars"><span class="strength-bar"></span><span class="strength-bar"></span><span class="strength-bar"></span><span class="strength-bar"></span></div><span class="strength-label" id="strengthLabel">Use 8+ characters with upper, lower and number</span></div><span class="auth-error" id="registerPasswordError"></span></div>
+      <div class="auth-field"><label for="confirmPassword">Confirm password</label><div class="auth-input-wrap"><span class="auth-input-icon"><i data-lucide="shield-check"></i></span><input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" placeholder="Repeat your password" required><button class="icon-button password-toggle" type="button" data-toggle-password="confirmPassword" aria-label="Show password"><i data-lucide="eye"></i></button></div><span class="auth-error" id="confirmPasswordError"></span></div>
+      <label class="auth-check"><input id="terms" type="checkbox" required> I agree to the terms and privacy policy</label>
+      <button class="btn btn-primary auth-submit" id="registerSubmit" type="submit" disabled>Create account</button>
+    </form>
+    <div class="auth-footer">Already have an account? <a class="auth-link" href="login.html">Sign in</a></div>
+  </section></main>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script><script src="js/config.js"></script><script src="js/api.js"></script><script src="js/app.js"></script><script src="js/auth.js"></script>
+</body>
+</html>

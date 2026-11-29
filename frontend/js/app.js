@@ -1,0 +1,196 @@
+window.QurioApp = (() => {
+  const icon = (name, size = 18) => `<i data-lucide="${name}" width="${size}" height="${size}"></i>`;
+
+  function renderShell(activePage) {
+    const nav = [
+      ["dashboard", "layout-dashboard", "Dashboard"],
+      ["assistant", "message-square-text", "AI Assistant"],
+      ["documents", "files", "My Documents"],
+      ["notes", "notebook-tabs", "Notes"],
+      ["planner", "calendar-days", "Study Planner"],
+      ["quizzes", "swords", "Quiz Arena"],
+      ["games", "gamepad-2", "Brain Games"],
+      ["motivation", "sun", "Daily Boost"],
+      ["progress", "chart-no-axes-combined", "Progress"],
+      ["security", "shield-check", "Security"]
+    ];
+    const navHtml = nav.map(([page, lucide, label]) =>
+      `<a class="nav-link${activePage === page ? " active" : ""}" href="${page}.html">${icon(lucide)}<span>${label}</span></a>`
+    ).join("");
+
+    document.body.insertAdjacentHTML("afterbegin", `
+      <aside class="sidebar" id="sidebar">
+        <a class="brand" href="index.html" aria-label="QURIO AI home">
+          <span class="brand-mark">${icon("sparkles", 20)}</span>
+          <span>QURIO <b>AI</b></span>
+        </a>
+        <nav class="nav-list" aria-label="Main navigation">${navHtml}</nav>
+        <div class="sidebar-footer">
+          <a class="nav-link" href="settings.html">${icon("settings")}<span>Settings</span></a>
+          <div class="backend-status" id="backendStatus"><span class="status-dot"></span><span>Checking backend</span></div>
+        </div>
+      </aside>
+      <div class="sidebar-overlay" id="sidebarOverlay"></div>
+      <header class="topbar">
+        <button class="icon-button menu-button" id="menuButton" aria-label="Open menu">${icon("menu")}</button>
+        <button class="icon-button sidebar-toggle" id="sidebarToggle" aria-label="Collapse sidebar">${icon("panel-left-close")}</button>
+        <label class="top-search" aria-label="Search QURIO AI">
+          ${icon("search", 16)}
+          <input id="globalSearch" type="search" placeholder="Search workspace..." autocomplete="off">
+        </label>
+        <div class="topbar-actions">
+          <div class="top-stat" title="Local study streak">${icon("flame", 16)} <span id="topStreak">0</span></div>
+          <div class="top-stat xp-stat" title="Local XP">${icon("zap", 16)} <span id="topXp">0 XP</span></div>
+          <button class="icon-button" id="notificationButton" aria-label="Notifications">${icon("bell")}</button>
+          <button class="icon-button" id="themeButton" aria-label="Toggle colour theme">${icon("moon")}</button>
+          <div class="profile-menu">
+            <button class="avatar" id="profileButton" aria-label="Open profile menu">Q</button>
+            <div class="profile-dropdown" id="profileDropdown">
+              <a href="progress.html">${icon("chart-no-axes-combined")} Progress & achievements</a>
+              <a href="settings.html">${icon("settings")} Settings</a>
+              <button type="button" id="logoutButton">${icon("log-out")} Sign out</button>
+            </div>
+          </div>
+        </div>
+      </header>
+    `);
+
+    const sidebar = document.getElementById("sidebar");
+    const overlay = document.getElementById("sidebarOverlay");
+    document.getElementById("menuButton").addEventListener("click", () => {
+      sidebar.classList.add("open");
+      overlay.classList.add("visible");
+    });
+    overlay.addEventListener("click", () => {
+      sidebar.classList.remove("open");
+      overlay.classList.remove("visible");
+    });
+    document.getElementById("sidebarToggle").addEventListener("click", () => {
+      document.body.classList.toggle("sidebar-collapsed");
+      localStorage.setItem("qurio-sidebar", document.body.classList.contains("sidebar-collapsed") ? "collapsed" : "expanded");
+    });
+    if (localStorage.getItem("qurio-sidebar") === "collapsed" && window.innerWidth > 820) document.body.classList.add("sidebar-collapsed");
+    const profileButton = document.getElementById("profileButton");
+    const profileDropdown = document.getElementById("profileDropdown");
+    profileButton.addEventListener("click", event => {
+      event.stopPropagation();
+      profileDropdown.classList.toggle("open");
+    });
+    document.addEventListener("click", () => profileDropdown.classList.remove("open"));
+    const logoutButton = document.getElementById("logoutButton");
+    logoutButton.addEventListener("click", async () => {
+      try {
+        await QurioAPI.logout();
+        window.location.href = "login.html";
+      } catch (error) {
+        toast(error.message || "Could not sign out", "error");
+      }
+    });
+    document.getElementById("notificationButton").addEventListener("click", () => toast("No new notifications"));
+    const search = document.getElementById("globalSearch");
+    search.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        const term = search.value.trim().toLowerCase();
+        const routes = [
+          ["document","documents"],["note","notes"],["quiz","quizzes"],["plan","planner"],
+          ["task","planner"],["game","games"],["motivation","motivation"],["progress","progress"],["security","security"]
+        ];
+        const match = routes.find(([key]) => term.includes(key));
+        if (match) window.location.href = `${match[1]}.html`;
+      }
+    });
+    document.getElementById("themeButton").addEventListener("click", () => {
+      document.documentElement.classList.toggle("light-theme");
+      localStorage.setItem("qurio-theme", document.documentElement.classList.contains("light-theme") ? "light" : "dark");
+    });
+    if (localStorage.getItem("qurio-theme") === "light") document.documentElement.classList.add("light-theme");
+  }
+
+  function checkBackend() {
+    const el = document.getElementById("backendStatus");
+    if (!el) return;
+    QurioAPI.health()
+      .then(() => {
+        el.className = "backend-status online";
+        el.innerHTML = '<span class="status-dot"></span><span>Backend connected</span>';
+      })
+      .catch(() => {
+        el.className = "backend-status offline";
+        el.innerHTML = '<span class="status-dot"></span><span>Backend unavailable</span>';
+      });
+  }
+
+  function toast(message, type = "info") {
+    let region = document.querySelector(".toast-region");
+    if (!region) {
+      region = document.createElement("div");
+      region.className = "toast-region";
+      document.body.appendChild(region);
+    }
+    const item = document.createElement("div");
+    item.className = `toast ${type}`;
+    item.innerHTML = `<span>${type === "success" ? icon("circle-check") : type === "error" ? icon("circle-alert") : icon("info")}</span><span>${escapeHtml(message)}</span>`;
+    region.appendChild(item);
+    setTimeout(() => item.remove(), 4500);
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[char]));
+  }
+
+  function loading(text = "Loading...") {
+    return `<div class="loading-state"><span class="spinner"></span><span>${escapeHtml(text)}</span></div>`;
+  }
+
+  function empty(iconName, title, message) {
+    return `<div class="empty-state"><span class="empty-icon">${icon(iconName, 24)}</span><h3>${escapeHtml(title)}</h3><p>${escapeHtml(message)}</p></div>`;
+  }
+
+  function errorState(message) {
+    return `<div class="error-state">${icon("cloud-off", 22)}<div><strong>Unable to load data</strong><p>${escapeHtml(message)}</p></div></div>`;
+  }
+
+  function init(activePage) {
+    if (activePage) renderShell(activePage);
+    if (window.lucide) lucide.createIcons();
+    checkBackend();
+    const progress = getLocalProgress();
+    const streakEl = document.getElementById("topStreak");
+    const xpEl = document.getElementById("topXp");
+    if (streakEl) streakEl.textContent = String(progress.streak || 0);
+    if (xpEl) xpEl.textContent = `${progress.xp || 0} XP`;
+    QurioAPI.getAuthenticatedUser()
+      .then(user => {
+        const profile = user?.user || user;
+        const name = profile?.name || profile?.full_name || profile?.username;
+        if (name) {
+          const avatar = document.getElementById("profileButton");
+          if (avatar) avatar.textContent = name.trim().charAt(0).toUpperCase();
+        }
+      })
+      .catch(() => {});
+  }
+
+  function getLocalProgress() {
+    try { return JSON.parse(localStorage.getItem("qurio-local-progress") || "{}"); }
+    catch { return {}; }
+  }
+
+  function saveLocalProgress(patch) {
+    const progress = { ...getLocalProgress(), ...patch };
+    localStorage.setItem("qurio-local-progress", JSON.stringify(progress));
+    return progress;
+  }
+
+  function addXp(amount) {
+    const progress = getLocalProgress();
+    const xp = (progress.xp || 0) + amount;
+    const saved = saveLocalProgress({ xp });
+    const xpEl = document.getElementById("topXp");
+    if (xpEl) xpEl.textContent = `${xp} XP`;
+    toast(`+${amount} XP`, "success");
+    return saved;
+  }
+
+  return { init, toast, escapeHtml, loading, empty, errorState, icon, getLocalProgress, saveLocalProgress, addXp };
+})();

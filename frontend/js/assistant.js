@@ -1,0 +1,83 @@
+document.addEventListener("DOMContentLoaded", () => {
+  QurioApp.init("assistant");
+  const messages = document.getElementById("chatMessages");
+  const form = document.getElementById("chatForm");
+  const input = document.getElementById("chatInput");
+  const select = document.getElementById("documentSelect");
+  let history = [];
+
+  renderEmpty();
+  loadDocuments();
+  renderSuggestions();
+  document.getElementById("clearChat").addEventListener("click", () => { history = []; renderEmpty(); QurioApp.toast("Conversation cleared"); });
+  input.addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); form.requestSubmit(); } });
+  form.addEventListener("submit", sendMessage);
+
+  async function loadDocuments() {
+    try {
+      const docs = await QurioAPI.listDocuments();
+      select.innerHTML = '<option value="">All uploaded documents</option>' + docs.map(d => `<option value="${QurioApp.escapeHtml(d.id)}">${QurioApp.escapeHtml(d.filename || d.name || "Document")}</option>`).join("");
+    } catch (error) {
+      document.getElementById("chatStatus").textContent = "Document selection unavailable";
+    }
+  }
+
+  function renderEmpty() {
+    messages.innerHTML = QurioApp.empty("message-circle", "Start a study conversation", "Ask a question grounded in your uploaded documents.");
+  }
+
+  function renderSuggestions() {
+    const suggestions = ["Summarise the key ideas", "Explain the most difficult concept", "What should I revise first?", "Create practice questions"];
+    document.getElementById("suggestions").innerHTML = suggestions.map(text => `<button class="quick-action suggestion" data-question="${QurioApp.escapeHtml(text)}">${QurioApp.escapeHtml(text)}</button>`).join("");
+    document.querySelectorAll("[data-question]").forEach(button => button.addEventListener("click", () => { input.value = button.dataset.question; form.requestSubmit(); }));
+  }
+
+  async function sendMessage(event) {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text) { QurioApp.toast("Enter a question first", "error"); return; }
+    appendMessage("user", text);
+    history.push({ role: "user", content: text });
+    input.value = "";
+    const typing = appendTyping();
+    document.getElementById("chatStatus").textContent = "Waiting for response";
+    try {
+      const payload = { message: text, document_id: select.value || null, history };
+      const response = await QurioAPI.chat(payload);
+      typing.remove();
+      const answer = response?.answer || response?.response || response?.message;
+      if (typeof answer !== "string") throw new Error("The backend returned no valid assistant response.");
+      appendMessage("assistant", answer, response?.sources || response?.references || []);
+      history.push({ role: "assistant", content: answer });
+      document.getElementById("chatStatus").textContent = "Response delivered";
+    } catch (error) {
+      typing.remove();
+      appendMessage("assistant", `${error.message} You can retry your message.`, [], true);
+      document.getElementById("chatStatus").textContent = "Connection unavailable";
+      QurioApp.toast(error.message, "error");
+    }
+  }
+
+  function appendMessage(role, content, sources = [], isError = false) {
+    if (messages.querySelector(".empty-state")) messages.innerHTML = "";
+    const item = document.createElement("div");
+    item.className = `message ${role}`;
+    const avatar = role === "assistant" ? `<span class="message-avatar">${QurioApp.icon("sparkles")}</span>` : "";
+    const sourceHtml = sources.length ? `<div class="source-list">${sources.map(source => `<span class="source-chip">${QurioApp.escapeHtml(source.filename || source.title || source.name || String(source))}</span>`).join("")}</div>` : "";
+    item.innerHTML = `${avatar}<div class="message-bubble${isError ? " error-state" : ""}" style="${isError ? "min-height:auto" : ""}">${QurioApp.escapeHtml(content)}${sourceHtml}</div>`;
+    messages.appendChild(item);
+    messages.scrollTop = messages.scrollHeight;
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function appendTyping() {
+    if (messages.querySelector(".empty-state")) messages.innerHTML = "";
+    const item = document.createElement("div");
+    item.className = "message assistant";
+    item.innerHTML = `<span class="message-avatar">${QurioApp.icon("sparkles")}</span><div class="message-bubble typing"><span></span><span></span><span></span></div>`;
+    messages.appendChild(item);
+    messages.scrollTop = messages.scrollHeight;
+    if (window.lucide) lucide.createIcons();
+    return item;
+  }
+});

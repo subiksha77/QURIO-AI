@@ -1,0 +1,44 @@
+.stat-card { min-height: 126px; padding: 18px; display: flex; align-items: flex-start; justify-content: space-between; }
+.stat-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: var(--primary); background: rgba(139,124,246,.12); }
+.stat-card:nth-child(2) .stat-icon { color: var(--cyan); background: rgba(85,199,250,.12); }
+.stat-card:nth-child(3) .stat-icon { color: var(--success); background: rgba(67,212,155,.12); }
+.stat-card:nth-child(4) .stat-icon { color: var(--warning); background: rgba(247,185,85,.12); }
+.stat-label { color: var(--muted); font-size: 13px; }
+.stat-value { display: block; margin-top: 10px; font-family: Manrope,sans-serif; font-size: 28px; }
+.quick-actions { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; }
+.quick-action { min-height: 92px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); text-align: left; }
+.quick-action:hover { border-color: rgba(139,124,246,.5); transform: translateY(-2px); }
+.quick-action span { display: block; margin-top: 10px; font-weight: 700; }
+.list-row { display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.list-row:last-child { border-bottom: 0; }
+.file-icon { width: 40px; height: 40px; flex: 0 0 auto; border-radius: 10px; display: grid; place-items: center; color: var(--primary); background: rgba(139,124,246,.12); }
+.row-main { min-width: 0; flex: 1; }
+.row-main strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-main small, .row-meta { color: var(--muted); }
+.row-meta { font-size: 12px; white-space: nowrap; }
+.badge { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .3px; }
+.badge-success { color: var(--success); background: rgba(67,212,155,.10); }
+.badge-warning { color: var(--warning); background: rgba(247,185,85,.10); }
+.badge-danger { color: var(--danger); background: rgba(255,113,133,.10); }
+.badge-info { color: var(--cyan); background: rgba(85,199,250,.10); }
+.modal-backdrop { position: fixed; z-index: 80; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(3,5,12,.72); backdrop-filter: blur(8px); }
+.modal { width: min(560px,100%); max-height: 90vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 28px 80px rgba(0,0,0,.4); }
+.modal-header { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; border-bottom: 1px solid var(--border); }
+.modal-header h2 { margin: 0; font-size: 18px; }
+.modal-body { padding: 20px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.topbar { justify-content: flex-start; gap: 12px; }
+.topbar-actions { margin-left: auto; }
+.sidebar-toggle { display: grid; }
+.top-search { width: min(280px,28vw); height: 40px; display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--muted) }
+.top-search input { width:100%;border:0;outline:0;background:transparent;color:var(--text) }
+.top-stat { height:40px;display:flex;align-items:center;gap:5px;padding:0 9px;border:1px solid var(--border);border-radius:10px;color:var(--warning);background:var(--surface);font-size:12px;font-weight:800 }
+.xp-stat { color:var(--cyan) }
+.profile-menu { position:relative }
+.avatar { border:0 }
+.profile-dropdown { position:absolute;z-index:20;right:0;top:48px;width:210px;padding:8px;border:1px solid var(--border);border-radius:12px;background:var(--surface);box-shadow:var(--shadow);opacity:0;visibility:hidden;transform:translateY(-5px);transition:.18s ease }
+.profile-dropdown.open { opacity:1;visibility:visible;transform:translateY(0) }
+.profile-dropdown a { display:flex;align-items:center;gap:9px;padding:10px;border-radius:8px;color:var(--muted);font-size:13px }
+.profile-dropdown a:hover { background:var(--surface-3);color:var(--text) }
+.profile-dropdown button { width:100%;border:0;display:flex;align-items:center;gap:9px;padding:10px;border-radius:8px;background:transparent;color:var(--muted);font-size:13px;text-align:left }
+.profile-dropdown button:hover { background:rgba(255,113,133,.08);color:var(--danger) }

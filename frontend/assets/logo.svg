@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 56" role="img" aria-label="QURIO AI">
+  <defs>
+    <linearGradient id="g" x1="0" x2="1">
+      <stop stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#38bdf8"/>
+    </linearGradient>
+  </defs>
+  <rect width="56" height="56" rx="16" fill="url(#g)"/>
+  <path d="M28 13l3.7 11.3L43 28l-11.3 3.7L28 43l-3.7-11.3L13 28l11.3-3.7L28 13z" fill="white"/>
+  <text x="70" y="37" font-family="Inter,Arial,sans-serif" font-size="27" font-weight="800" fill="#eef2ff">QURIO <tspan fill="#9f8cff">AI</tspan></text>
+</svg>
