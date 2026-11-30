@@ -4,12 +4,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const form = document.getElementById("chatForm");
   const input = document.getElementById("chatInput");
   const select = document.getElementById("documentSelect");
-  let history = [];
+  let conversationId = null;
 
   renderEmpty();
   loadDocuments();
   renderSuggestions();
-  document.getElementById("clearChat").addEventListener("click", () => { history = []; renderEmpty(); QurioApp.toast("Conversation cleared"); });
+  document.getElementById("clearChat").addEventListener("click", () => { conversationId = null; renderEmpty(); QurioApp.toast("Conversation cleared"); });
   input.addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); form.requestSubmit(); } });
   form.addEventListener("submit", sendMessage);
 
@@ -37,18 +37,17 @@ document.addEventListener("DOMContentLoaded", () => {
     const text = input.value.trim();
     if (!text) { QurioApp.toast("Enter a question first", "error"); return; }
     appendMessage("user", text);
-    history.push({ role: "user", content: text });
     input.value = "";
     const typing = appendTyping();
     document.getElementById("chatStatus").textContent = "Waiting for response";
     try {
-      const payload = { message: text, document_id: select.value || null, history };
+      const payload = { message: text, document_id: select.value || null, conversation_id: conversationId };
       const response = await QurioAPI.chat(payload);
       typing.remove();
       const answer = response?.answer || response?.response || response?.message;
       if (typeof answer !== "string") throw new Error("The backend returned no valid assistant response.");
       appendMessage("assistant", answer, response?.sources || response?.references || []);
-      history.push({ role: "assistant", content: answer });
+      conversationId = response?.conversation_id || conversationId;
       document.getElementById("chatStatus").textContent = "Response delivered";
     } catch (error) {
       typing.remove();

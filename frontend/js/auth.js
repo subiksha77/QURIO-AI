@@ -18,6 +18,8 @@ document.addEventListener("DOMContentLoaded", () => {
   if (registerForm) setupRegister(registerForm);
   const forgotForm = document.getElementById("forgotForm");
   if (forgotForm) setupForgotPassword(forgotForm);
+  const resetForm = document.getElementById("resetForm");
+  if (resetForm) setupResetPassword(resetForm);
 
   function emailValid(value) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()); }
   function setFieldError(input, errorElement, message) {
@@ -27,7 +29,9 @@ document.addEventListener("DOMContentLoaded", () => {
   function showAlert(id, message, type) {
     const alert = document.getElementById(id);
     alert.className = `auth-alert visible ${type}`;
-    alert.innerHTML = `<span>${message}</span>`;
+    const text = document.createElement("span");
+    text.textContent = message;
+    alert.replaceChildren(text);
   }
   function setLoading(button, loading, label) {
     button.disabled = loading;
@@ -166,6 +170,49 @@ document.addEventListener("DOMContentLoaded", () => {
       } finally {
         setLoading(submit, false, "Send reset link");
         validate();
+      }
+    });
+  }
+
+  function setupResetPassword(form) {
+    const token = new URLSearchParams(window.location.search).get("token");
+    const password = document.getElementById("resetPassword");
+    const confirm = document.getElementById("resetConfirmPassword");
+    const submit = document.getElementById("resetSubmit");
+
+    function validate() {
+      const rules = passwordRules(password.value);
+      const passwordError = !password.value
+        ? "Password is required."
+        : !Object.values(rules).every(Boolean)
+          ? "Password must include 8+ characters with uppercase, lowercase and a number."
+          : "";
+      const confirmError = !confirm.value
+        ? "Please confirm your password."
+        : confirm.value !== password.value
+          ? "Passwords do not match."
+          : "";
+      setFieldError(password, document.getElementById("resetPasswordError"), passwordError);
+      setFieldError(confirm, document.getElementById("resetConfirmPasswordError"), confirmError);
+      submit.disabled = Boolean(!token || passwordError || confirmError);
+      return !passwordError && !confirmError && Boolean(token);
+    }
+
+    [password, confirm].forEach(input => input.addEventListener("input", validate));
+    if (!token) showAlert("resetAlert", "This password reset link is invalid or missing.", "error");
+    validate();
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!validate()) return;
+      setLoading(submit, true, "Reset password");
+      try {
+        await QurioAPI.resetPassword({ token, password: password.value });
+        document.getElementById("resetCard").innerHTML =
+          '<div class="auth-success"><h2>Password updated</h2><p>You can now sign in with your new password.</p><a class="btn btn-primary auth-submit" href="login.html">Return to sign in</a></div>';
+      } catch (error) {
+        showAlert("resetAlert", error.message, "error");
+      } finally {
+        if (document.body.contains(submit)) setLoading(submit, false, "Reset password");
       }
     });
   }

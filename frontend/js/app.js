@@ -39,8 +39,8 @@ window.QurioApp = (() => {
           <input id="globalSearch" type="search" placeholder="Search workspace..." autocomplete="off">
         </label>
         <div class="topbar-actions">
-          <div class="top-stat" title="Local study streak">${icon("flame", 16)} <span id="topStreak">0</span></div>
-          <div class="top-stat xp-stat" title="Local XP">${icon("zap", 16)} <span id="topXp">0 XP</span></div>
+          <div class="top-stat" title="Current study streak">${icon("flame", 16)} <span id="topStreak">0</span></div>
+          <div class="top-stat xp-stat" title="Account XP">${icon("zap", 16)} <span id="topXp">0 XP</span></div>
           <button class="icon-button" id="notificationButton" aria-label="Notifications">${icon("bell")}</button>
           <button class="icon-button" id="themeButton" aria-label="Toggle colour theme">${icon("moon")}</button>
           <div class="profile-menu">
@@ -99,11 +99,19 @@ window.QurioApp = (() => {
         if (match) window.location.href = `${match[1]}.html`;
       }
     });
-    document.getElementById("themeButton").addEventListener("click", () => {
-      document.documentElement.classList.toggle("light-theme");
-      localStorage.setItem("qurio-theme", document.documentElement.classList.contains("light-theme") ? "light" : "dark");
+    setTheme(localStorage.getItem("qurio-theme") || "dark");
+    document.getElementById("themeButton").addEventListener("click", async () => {
+      const previous = document.documentElement.classList.contains("light-theme") ? "light" : "dark";
+      const next = previous === "light" ? "dark" : "light";
+      setTheme(next);
+      try {
+        const settings = await QurioAPI.updateSettings({ theme: next });
+        setTheme(settings.theme);
+      } catch (error) {
+        setTheme(previous);
+        toast(error.message, "error");
+      }
     });
-    if (localStorage.getItem("qurio-theme") === "light") document.documentElement.classList.add("light-theme");
   }
 
   function checkBackend() {
@@ -154,11 +162,14 @@ window.QurioApp = (() => {
     if (activePage) renderShell(activePage);
     if (window.lucide) lucide.createIcons();
     checkBackend();
-    const progress = getLocalProgress();
-    const streakEl = document.getElementById("topStreak");
-    const xpEl = document.getElementById("topXp");
-    if (streakEl) streakEl.textContent = String(progress.streak || 0);
-    if (xpEl) xpEl.textContent = `${progress.xp || 0} XP`;
+    if (!activePage) return;
+    if (activePage !== "settings") {
+      QurioAPI.getSettings()
+        .then(settings => setTheme(settings.theme))
+        .catch(error => {
+          if (error.status !== 401) toast(error.message, "error");
+        });
+    }
     QurioAPI.getAuthenticatedUser()
       .then(user => {
         const profile = user?.user || user;
@@ -168,29 +179,35 @@ window.QurioApp = (() => {
           if (avatar) avatar.textContent = name.trim().charAt(0).toUpperCase();
         }
       })
-      .catch(() => {});
+      .catch(error => {
+        if (error.status === 401) window.location.href = "login.html";
+        else toast(error.message, "error");
+      });
+    refreshProgress();
   }
 
-  function getLocalProgress() {
-    try { return JSON.parse(localStorage.getItem("qurio-local-progress") || "{}"); }
-    catch { return {}; }
+  function refreshProgress() {
+    return QurioAPI.getProgressOverview().then(progress => {
+      const streakEl = document.getElementById("topStreak");
+      const xpEl = document.getElementById("topXp");
+      if (streakEl) streakEl.textContent = String(progress.current_streak || 0);
+      if (xpEl) xpEl.textContent = `${progress.xp || 0} XP`;
+      return progress;
+    }).catch(error => {
+      if (error.status === 401) window.location.href = "login.html";
+      else toast(error.message, "error");
+      return null;
+    });
   }
 
-  function saveLocalProgress(patch) {
-    const progress = { ...getLocalProgress(), ...patch };
-    localStorage.setItem("qurio-local-progress", JSON.stringify(progress));
-    return progress;
+  function setTheme(theme) {
+    const isLight = theme === "light";
+    document.documentElement.classList.toggle("light-theme", isLight);
+    localStorage.setItem("qurio-theme", isLight ? "light" : "dark");
+    const button = document.getElementById("themeButton");
+    if (button) button.innerHTML = icon(isLight ? "sun" : "moon");
+    if (window.lucide) lucide.createIcons();
   }
 
-  function addXp(amount) {
-    const progress = getLocalProgress();
-    const xp = (progress.xp || 0) + amount;
-    const saved = saveLocalProgress({ xp });
-    const xpEl = document.getElementById("topXp");
-    if (xpEl) xpEl.textContent = `${xp} XP`;
-    toast(`+${amount} XP`, "success");
-    return saved;
-  }
-
-  return { init, toast, escapeHtml, loading, empty, errorState, icon, getLocalProgress, saveLocalProgress, addXp };
+  return { init, refreshProgress, setTheme, toast, escapeHtml, loading, empty, errorState, icon };
 })();

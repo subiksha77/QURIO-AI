@@ -1,4 +1,4 @@
-const API_BASE_URL = "http://127.0.0.1:8000";
+const API_BASE_URL = "http://localhost:8000";
 
 const API_ENDPOINTS = {
   health: "/api/health",
@@ -6,16 +6,30 @@ const API_ENDPOINTS = {
   uploadDocument: "/api/documents/upload",
   deleteDocument: "/api/documents",
   chat: "/api/agent/chat",
-  traces: "/api/agent/traces",
+  traces: "/api/agents/tasks",
+  agentTasks: "/api/agents/tasks",
   analyze: "/api/agent/analyze",
   notes: "/api/notes",
   generateNotes: "/api/notes/generate",
-  tasks: "/api/tasks",
+  tasks: "/api/planner/tasks",
   generateQuiz: "/api/quizzes/generate",
+  quizzes: "/api/quizzes",
   securityEvents: "/api/security/events",
+  securitySummary: "/api/security/summary",
+  settings: "/api/settings",
+  progressOverview: "/api/progress/overview",
+  progressStreak: "/api/progress/streak",
+  progressAchievements: "/api/progress/achievements",
+  progressActivity: "/api/progress/activity",
+  motivationDaily: "/api/motivation/daily",
+  motivationCheckIn: "/api/motivation/check-in",
+  motivationChallenge: "/api/motivation/challenge/complete",
+  gameSessions: "/api/games/sessions",
   authRegister: "/api/auth/register",
   authLogin: "/api/auth/login",
   authLogout: "/api/auth/logout",
   authMe: "/api/auth/me",
-  authForgotPassword: "/api/auth/forgot-password"
+  authForgotPassword: "/api/auth/forgot-password",
+  authResetPassword: "/api/auth/reset-password",
+  authCsrf: "/api/auth/csrf"
 };

@@ -1,271 +1,53 @@
-🧠 QURIO AI
+# QURIO AI
 
-Ask. Explore. Master.
+QURIO AI is a study workspace for uploading learning material, asking document-grounded questions, generating notes and quizzes, managing study tasks, and tracking account progress.
 
-Your intelligent AI-powered study companion.
+## Features
 
-QURIO AI is an autonomous AI-powered study and research assistant designed to transform ordinary study materials into intelligent learning experiences.
+- PDF, DOCX and TXT uploads with text extraction.
+- AI chat, document analysis, notes and quiz generation (requires a configured LLM provider).
+- Persistent study tasks, quiz results, progress, XP, settings, motivation check-ins and game sessions.
+- Server-side sessions, CSRF protection, per-user data isolation, upload validation and security events.
+- Five browser-based mini-games. Their scores are user-reported best-effort, not cheat-proof; XP rewards are calculated and persisted by the backend.
 
-Upload your documents, ask questions, generate structured notes, create interactive quizzes and build personalised study plans — all in one place.
+## Requirements
 
-Built for the Agentware Hackathon 2026, QURIO AI focuses on intelligent learning, autonomous AI workflows and reliable document processing.
+- Python 3.10+
+- A modern browser
+- Optional: an OpenAI-compatible LLM API for AI features.
+- Optional: SendGrid configuration for password-reset email.
 
----
+## Local setup (Windows PowerShell)
 
-✨ Features
+Run commands from the repository root.
 
-📚 Intelligent Document Analysis
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r backend\requirements.txt
+Copy-Item backend\.env.example backend\.env
+```
 
-- Upload PDF, DOCX and TXT documents.
-- Extract and analyse document content.
-- Identify important topics and concepts.
-- Generate structured summaries.
-
-🤖 AI Study Assistant
-
-- Ask questions about uploaded documents.
-- Understand difficult concepts in simple language.
-- Get context-aware answers.
-- Explore your learning materials conversationally.
-
-📝 Smart Notes Generator
-
-- Automatically generate revision notes.
-- Extract key points and important concepts.
-- Organise study materials.
-- Copy and download generated notes.
-
-🧩 AI Quiz Generator
-
-- Generate multiple-choice questions.
-- Create true/false questions.
-- Test your understanding.
-- Review answers and explanations.
+Set a strong random `SECRET_KEY` in `backend\.env`. For AI functionality, also set `LLM_PROVIDER=openai_compatible`, `LLM_API_KEY`, and `LLM_MODEL`. For password recovery, configure `EMAIL_PROVIDER=sendgrid`, `EMAIL_API_KEY`, and `EMAIL_FROM`. Without those provider settings, the related endpoints return a clear `503`.
 
-📅 Smart Study Planner
+Run the API from the repository root:
 
-- Generate study tasks.
-- Organise learning activities.
-- Set deadlines and priorities.
-- Track completed and pending tasks.
+```powershell
+uvicorn backend.app.main:app --reload --host localhost --port 8000
+```
 
-🛡️ Security & Reliability
+Serve `frontend` on `http://localhost:5500` (for example, with VS Code Live Server configured to use port `5500`). Open `http://localhost:5500`. The frontend API base URL is `http://localhost:8000`; use `localhost` consistently rather than `127.0.0.1`.
 
-- Treat uploaded documents as untrusted data.
-- Detect potential prompt injection attempts.
-- Separate trusted instructions from document content.
-- Handle conflicting instructions safely.
-- Maintain security events and agent execution traces.
+The backend loads `backend\.env`. By default, SQLite data is stored in the repository working directory as `qurio.db`, and uploaded files are stored under `backend\uploads`. Both are ignored by Git. Never commit `.env` files or provider credentials.
 
-🔍 Transparent Agent Workflow
+See [API_CONTRACT.md](API_CONTRACT.md) for the canonical API methods, request/response shapes, cookie/CSRF behavior, and known limitations.
 
-- Track agent execution stages.
-- Inspect tool calls and results.
-- Monitor successful and failed operations.
-- Understand how the AI reaches its results.
+## Tests
 
----
+Run backend tests from the repository root:
 
-🏗️ Technology Stack
+```powershell
+python -m pytest backend\tests -q
+```
 
-Component| Technology
-Frontend| HTML, CSS, JavaScript
-Backend| Python, FastAPI
-Database| SQLite
-ORM| SQLAlchemy
-AI| LLM API integration
-Document Processing| PyPDF, python-docx
-Charts| Chart.js
-Icons| Lucide
-
----
-
-🧠 How QURIO AI Works
-
-1. Upload: Students upload their study materials.
-2. Extract: The document reader extracts the content.
-3. Protect: The safety layer checks untrusted content.
-4. Analyse: AI analyses important topics and concepts.
-5. Generate: The system creates notes, quizzes and study plans.
-6. Interact: Students ask questions and explore their materials.
-7. Track: Agent execution traces provide workflow transparency.
-
----
-
-📂 Project Structure
-
-qurio-ai/
-│
-├── frontend/
-│   ├── index.html
-│   ├── dashboard.html
-│   ├── documents.html
-│   ├── assistant.html
-│   ├── notes.html
-│   ├── planner.html
-│   ├── quizzes.html
-│   ├── security.html
-│   ├── css/
-│   ├── js/
-│   └── assets/
-│
-├── backend/
-│   ├── main.py
-│   ├── routes/
-│   ├── agents/
-│   ├── services/
-│   ├── models/
-│   ├── security/
-│   └── utils/
-│
-├── tests/
-│   ├── results/
-│   └── README.md
-│
-├── uploads/
-├── requirements.txt
-├── .env.example
-├── .gitignore
-├── API_CONTRACT.md
-└── README.md
-
----
-
-⚙️ Installation and Setup
-
-Prerequisites
-
-Install:
-
-- Python 3.10 or newer.
-- Git.
-- A modern web browser.
-
-1. Clone the repository
-
-git clone https://github.com/YOUR-USERNAME/qurio-ai.git
-
-cd qurio-ai
-
-2. Create a virtual environment
-
-Windows:
-
-python -m venv venv
-
-venv\Scripts\activate
-
-3. Install dependencies
-
-pip install -r requirements.txt
-
-4. Configure environment variables
-
-Copy ".env.example" to ".env".
-
-Add your AI provider configuration:
-
-LLM_API_KEY=your_api_key_here
-LLM_MODEL=your_model_name
-DATABASE_URL=sqlite:///./qurio.db
-
-Never commit your actual API key.
-
-5. Start the backend
-
-uvicorn backend.main:app --reload
-
-Adjust the command if the backend entry point differs.
-
-6. Start the frontend
-
-Serve the frontend using a local development server, such as VS Code Live Server.
-
-Configure the frontend API URL to:
-
-http://127.0.0.1:8000
-
-Open the frontend in your browser.
-
----
-
-🔐 Security Philosophy
-
-QURIO AI treats external documents as untrusted input.
-
-Our security approach includes:
-
-- Explicit trust boundaries.
-- Prompt injection resistance.
-- Controlled AI tool execution.
-- Input validation.
-- Safe document processing.
-- Secret management.
-- Error handling.
-- Execution trace monitoring.
-
-Security decisions are enforced by the backend, not merely by frontend warnings.
-
----
-
-🧪 Testing
-
-Run automated tests:
-
-pytest
-
-The project includes a testing structure for evaluating document processing, API behaviour, prompt injection resistance and reliability.
-
-Agentware Trap Pack results should be recorded only after actually running the tests.
-
----
-
-🎯 Agentware Hackathon 2026
-
-Track: Research & Study
-
-Project: QURIO AI
-
-Tagline: Ask. Explore. Master.
-
-QURIO AI aims to make learning more intelligent, organised and accessible through autonomous AI agents.
-
-Our primary focus is not just generating AI responses, but building a useful and reliable study workflow with transparent execution and secure handling of untrusted information.
-
----
-
-👥 Team
-
-Built by a two-member team.
-
-Member| Responsibility
-Member 1| Frontend Development & UI/UX
-Member 2| Backend Development, AI Agents & Security
-
----
-
-🗺️ Roadmap
-
-- [x] Project concept and architecture planning
-- [ ] Frontend development
-- [ ] Backend API development
-- [ ] AI integration
-- [ ] Autonomous agent workflow
-- [ ] Document processing
-- [ ] Security and reliability testing
-- [ ] Agentware Trap Pack evaluation
-- [ ] Deployment and demo
-
----
-
-📄 License
-
-This project is licensed under the MIT License.
-
----
-
-QURIO AI
-
-Ask. Explore. Master.
-
-Making every document an opportunity to learn.
+The AI and email flows need valid provider credentials for live provider integration tests. Game score validation is intentionally not described as cheat-proof.
