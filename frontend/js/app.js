@@ -21,7 +21,7 @@ window.QurioApp = (() => {
     document.body.insertAdjacentHTML("afterbegin", `
       <aside class="sidebar" id="sidebar">
         <a class="brand" href="index.html" aria-label="QURIO AI home">
-          <span class="brand-mark">${icon("sparkles", 20)}</span>
+          <span class="brand-mark"><img src="assets/logo.svg" alt=""></span>
           <span>QURIO <b>AI</b></span>
         </a>
         <nav class="nav-list" aria-label="Main navigation">${navHtml}</nav>
