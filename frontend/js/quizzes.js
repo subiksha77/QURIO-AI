@@ -1,7 +1,7 @@
 document.addEventListener("DOMContentLoaded", () => {
   QurioApp.init("quizzes");
   const select = document.getElementById("documentSelect"), area = document.getElementById("quizArea");
-  let questions = [], submitted = false;
+  let questions = [], quizId = "", submitted = false;
   loadDocuments();
   document.getElementById("generateQuiz").addEventListener("click", generateQuiz);
 
@@ -17,6 +17,8 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const result = await QurioAPI.generateQuiz({ document_id: select.value });
       questions = result?.questions || result?.quiz || [];
+      quizId = result?.quiz_id || "";
+      if (!quizId) throw new Error("The backend did not return a quiz session.");
       if (!Array.isArray(questions) || !questions.length) throw new Error("The backend did not return quiz questions.");
       submitted = false; renderQuiz();
     } catch (error) { area.innerHTML = QurioApp.errorState(error.message); }
@@ -32,38 +34,40 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("restartQuiz").addEventListener("click", () => { submitted = false; renderQuiz(); });
   }
 
-  function submitQuiz() {
+  async function submitQuiz() {
     if (submitted) return;
-    let score = 0;
-    questions.forEach((question, index) => {
-      const chosen = area.querySelector(`input[name="question-${index}"]:checked`);
-      if (!chosen) return;
-      const options = question.options || question.answers || [];
-      const correctIndex = question.correct_index ?? question.correctAnswerIndex;
-      const correctText = question.correct_answer || question.answer;
-      let isCorrect = false;
-      if (Number.isInteger(correctIndex)) isCorrect = Number(chosen.value) === correctIndex;
-      else if (correctText != null) {
-        const chosenOption = options[Number(chosen.value)];
-        isCorrect = chosenOption === correctText || chosenOption?.text === correctText;
-      }
-      if (isCorrect) score++;
+    const answers = questions.map((_, index) => {
+      const selected = area.querySelector(`input[name="question-${index}"]:checked`);
+      return selected ? Number(selected.value) : -1;
+    });
+    if (answers.includes(-1)) {
+      QurioApp.toast("Answer every question before submitting.", "error");
+      return;
+    }
+    const submitButton = document.getElementById("submitQuiz");
+    submitButton.disabled = true;
+    try {
+      const result = await QurioAPI.submitQuiz(quizId, { answers });
+      submitted = true;
+      QurioApp.refreshProgress().catch(error => QurioApp.toast(error.message, "error"));
+      const score = result.score;
+      result.results.forEach((answer, index) => {
       const labels = area.querySelectorAll(`input[name="question-${index}"]`);
       labels.forEach((radio, optionIndex) => {
         const label = radio.closest(".option-label");
-        let correct = Number.isInteger(correctIndex) ? optionIndex === correctIndex : (options[optionIndex] === correctText || options[optionIndex]?.text === correctText);
-        if (correct) label.classList.add("correct");
+        if (optionIndex === answer.correct_index) label.classList.add("correct");
         else if (radio.checked) label.classList.add("incorrect");
         radio.disabled = true;
       });
       const explanation = area.querySelector(`[data-explanation="${index}"]`);
       explanation.hidden = false;
-      explanation.textContent = question.explanation ? `Explanation: ${question.explanation}` : (isCorrect ? "Correct answer." : "Review the selected and correct answer.");
+      explanation.textContent = `Explanation: ${answer.explanation}`;
     });
-    submitted = true;
-    const percent = questions.length ? Math.round(score / questions.length * 100) : 0;
-    area.insertAdjacentHTML("afterbegin", `<article class="card score-card"><span class="eyebrow">Your score</span><strong>${percent}%</strong><p style="color:var(--muted)">${score} of ${questions.length} answers correct</p></article>`);
-    if (percent === 100) QurioApp.saveLocalProgress({ quizPerfect: true });
-    if (score > 0) QurioApp.addXp(score * 5);
+      area.insertAdjacentHTML("afterbegin", `<article class="card score-card"><span class="eyebrow">Your score</span><strong>${result.percent}%</strong><p style="color:var(--muted)">${score} of ${result.total} answers correct</p></article>`);
+    } catch (error) {
+      QurioApp.toast(error.message, "error");
+    } finally {
+      if (!submitted && document.getElementById("submitQuiz")) submitButton.disabled = false;
+    }
   }
 });

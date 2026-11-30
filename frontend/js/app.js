@@ -39,8 +39,8 @@ window.QurioApp = (() => {
           <input id="globalSearch" type="search" placeholder="Search workspace..." autocomplete="off">
         </label>
         <div class="topbar-actions">
-          <div class="top-stat" title="Local study streak">${icon("flame", 16)} <span id="topStreak">0</span></div>
-          <div class="top-stat xp-stat" title="Local XP">${icon("zap", 16)} <span id="topXp">0 XP</span></div>
+          <div class="top-stat" title="Study streak">${icon("flame", 16)} <span id="topStreak">0</span></div>
+          <div class="top-stat xp-stat" title="Backend XP">${icon("zap", 16)} <span id="topXp">0 XP</span></div>
           <button class="icon-button" id="notificationButton" aria-label="Notifications">${icon("bell")}</button>
           <button class="icon-button" id="themeButton" aria-label="Toggle colour theme">${icon("moon")}</button>
           <div class="profile-menu">
@@ -154,11 +154,6 @@ window.QurioApp = (() => {
     if (activePage) renderShell(activePage);
     if (window.lucide) lucide.createIcons();
     checkBackend();
-    const progress = getLocalProgress();
-    const streakEl = document.getElementById("topStreak");
-    const xpEl = document.getElementById("topXp");
-    if (streakEl) streakEl.textContent = String(progress.streak || 0);
-    if (xpEl) xpEl.textContent = `${progress.xp || 0} XP`;
     QurioAPI.getAuthenticatedUser()
       .then(user => {
         const profile = user?.user || user;
@@ -166,31 +161,30 @@ window.QurioApp = (() => {
         if (name) {
           const avatar = document.getElementById("profileButton");
           if (avatar) avatar.textContent = name.trim().charAt(0).toUpperCase();
+          const welcome = document.getElementById("welcomeTitle");
+          if (welcome) {
+            const hour = new Date().getHours();
+            const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+            welcome.textContent = `${greeting}, ${name.split(" ")[0]}`;
+          }
         }
       })
-      .catch(() => {});
+      .catch(error => {
+        if (activePage && error.status === 401) window.location.href = "login.html";
+      });
+    refreshProgress().catch(error => {
+      if (activePage && error.status === 401) window.location.href = "login.html";
+    });
   }
 
-  function getLocalProgress() {
-    try { return JSON.parse(localStorage.getItem("qurio-local-progress") || "{}"); }
-    catch { return {}; }
-  }
-
-  function saveLocalProgress(patch) {
-    const progress = { ...getLocalProgress(), ...patch };
-    localStorage.setItem("qurio-local-progress", JSON.stringify(progress));
+  async function refreshProgress() {
+    const progress = await QurioAPI.getProgress();
+      const xpEl = document.getElementById("topXp");
+      const streakEl = document.getElementById("topStreak");
+      if (xpEl) xpEl.textContent = `${progress.xp || 0} XP`;
+      if (streakEl) streakEl.textContent = String(progress.streak || 0);
     return progress;
   }
 
-  function addXp(amount) {
-    const progress = getLocalProgress();
-    const xp = (progress.xp || 0) + amount;
-    const saved = saveLocalProgress({ xp });
-    const xpEl = document.getElementById("topXp");
-    if (xpEl) xpEl.textContent = `${xp} XP`;
-    toast(`+${amount} XP`, "success");
-    return saved;
-  }
-
-  return { init, toast, escapeHtml, loading, empty, errorState, icon, getLocalProgress, saveLocalProgress, addXp };
+  return { init, toast, escapeHtml, loading, empty, errorState, icon, refreshProgress };
 })();

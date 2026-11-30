@@ -1,18 +1,5 @@
 document.addEventListener("DOMContentLoaded", () => {
   QurioApp.init("dashboard");
-  QurioAPI.getAuthenticatedUser()
-    .then(user => {
-      const profile = user?.user || user;
-      const name = profile?.name || profile?.full_name || profile?.username;
-      if (name) {
-        const hour = new Date().getHours();
-        const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-        document.getElementById("welcomeTitle").textContent = `${greeting}, ${name.split(" ")[0]}`;
-      }
-    })
-    .catch(error => {
-      if (error.status === 401) window.location.href = "login.html";
-    });
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   document.getElementById("welcomeTitle").textContent = `${greeting}, learner`;
@@ -24,27 +11,32 @@ document.addEventListener("DOMContentLoaded", () => {
   const quote = quotes[new Date().getDate() % quotes.length];
   document.getElementById("dailyQuote").textContent = quote[0];
   document.getElementById("quoteThought").textContent = quote[1];
-  const local = QurioApp.getLocalProgress();
-  const goal = Number(local.dailyGoal || 60);
-  const studied = Number(local.todayMinutes || 0);
-  const goalPercent = Math.min(100, Math.round(studied / goal * 100));
-  document.getElementById("goalPercent").textContent = `${goalPercent}%`;
-  document.getElementById("goalText").textContent = `${studied} of ${goal} minutes`;
-  document.getElementById("goalRing").style.background = `conic-gradient(var(--primary) ${goalPercent}%, var(--surface-3) ${goalPercent}%)`;
-
-  Promise.allSettled([QurioAPI.listDocuments(), QurioAPI.listNotes(), QurioAPI.listTasks(), QurioAPI.getTraces()])
-    .then(([documentsResult, notesResult, tasksResult, tracesResult]) => {
+  Promise.allSettled([
+    QurioAPI.listDocuments(),
+    QurioAPI.listNotes(),
+    QurioAPI.listTasks(),
+    QurioAPI.getTraces(),
+    QurioAPI.getDashboard()
+  ]).then(([documentsResult, notesResult, tasksResult, tracesResult, dashboardResult]) => {
       const documents = documentsResult.status === "fulfilled" ? documentsResult.value : [];
       const notes = notesResult.status === "fulfilled" ? notesResult.value : [];
       const tasks = tasksResult.status === "fulfilled" ? tasksResult.value : [];
       const traces = tracesResult.status === "fulfilled" ? tracesResult.value : [];
+      const dashboard = dashboardResult.status === "fulfilled" ? dashboardResult.value : null;
 
       document.getElementById("docCount").textContent = documentsResult.status === "fulfilled" ? documents.length : "—";
       document.getElementById("noteCount").textContent = notesResult.status === "fulfilled" ? notes.length : "—";
       document.getElementById("taskCount").textContent = tasksResult.status === "fulfilled" ? tasks.filter(t => !(t.completed || t.status === "completed")).length : "—";
-      document.getElementById("quizCount").textContent = "—";
-      const completedTasks = tasks.filter(t => t.completed || t.status === "completed").length;
-      const challengeDone = tasksResult.status === "fulfilled" ? Math.min(1, completedTasks) : 0;
+      document.getElementById("quizCount").textContent = dashboard ? dashboard.counts.quizzes : "—";
+      if (dashboard) {
+        const studied = Number(dashboard.studied_today || 0);
+        const goal = Number(dashboard.daily_goal || 60);
+        const goalPercent = Math.min(100, Math.round(studied / goal * 100));
+        document.getElementById("goalPercent").textContent = `${goalPercent}%`;
+        document.getElementById("goalText").textContent = `${studied} of ${goal} minutes`;
+        document.getElementById("goalRing").style.background = `conic-gradient(var(--primary) ${goalPercent}%, var(--surface-3) ${goalPercent}%)`;
+      }
+      const challengeDone = dashboard?.challenge_completed ? 1 : 0;
       document.getElementById("challengeProgress").style.width = `${challengeDone * 100}%`;
       document.getElementById("challengeMeta").textContent = `${challengeDone} / 1 complete`;
 

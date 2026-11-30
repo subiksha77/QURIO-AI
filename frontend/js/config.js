@@ -1,4 +1,4 @@
-const API_BASE_URL = "http://127.0.0.1:8000";
+const API_BASE_URL = window.QURIO_API_BASE_URL || "http://127.0.0.1:8000";
 
 const API_ENDPOINTS = {
   health: "/api/health",
@@ -6,6 +6,7 @@ const API_ENDPOINTS = {
   uploadDocument: "/api/documents/upload",
   deleteDocument: "/api/documents",
   chat: "/api/agent/chat",
+  chatHistory: "/api/agent/history",
   traces: "/api/agent/traces",
   analyze: "/api/agent/analyze",
   notes: "/api/notes",
@@ -13,9 +14,18 @@ const API_ENDPOINTS = {
   tasks: "/api/tasks",
   generateQuiz: "/api/quizzes/generate",
   securityEvents: "/api/security/events",
+  sessions: "/api/security/sessions",
+  settings: "/api/settings",
+  profile: "/api/auth/profile",
+  dashboard: "/api/dashboard",
+  progress: "/api/progress",
+  motivation: "/api/motivation/daily",
+  quizzes: "/api/quizzes",
+  gameSessions: "/api/games/sessions",
   authRegister: "/api/auth/register",
   authLogin: "/api/auth/login",
   authLogout: "/api/auth/logout",
   authMe: "/api/auth/me",
-  authForgotPassword: "/api/auth/forgot-password"
+  authForgotPassword: "/api/auth/forgot-password",
+  authResetPassword: "/api/auth/reset-password"
 };

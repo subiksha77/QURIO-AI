@@ -5,11 +5,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const input = document.getElementById("chatInput");
   const select = document.getElementById("documentSelect");
   let history = [];
+  let conversationId = null;
 
   renderEmpty();
+  loadHistory();
   loadDocuments();
   renderSuggestions();
-  document.getElementById("clearChat").addEventListener("click", () => { history = []; renderEmpty(); QurioApp.toast("Conversation cleared"); });
+  document.getElementById("clearChat").addEventListener("click", () => { history = []; conversationId = null; renderEmpty(); QurioApp.toast("Conversation cleared"); });
   input.addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); form.requestSubmit(); } });
   form.addEventListener("submit", sendMessage);
 
@@ -19,6 +21,20 @@ document.addEventListener("DOMContentLoaded", () => {
       select.innerHTML = '<option value="">All uploaded documents</option>' + docs.map(d => `<option value="${QurioApp.escapeHtml(d.id)}">${QurioApp.escapeHtml(d.filename || d.name || "Document")}</option>`).join("");
     } catch (error) {
       document.getElementById("chatStatus").textContent = "Document selection unavailable";
+    }
+  }
+
+  async function loadHistory() {
+    try {
+      const result = await QurioAPI.getChatHistory();
+      const saved = result.messages || [];
+      if (!saved.length) return;
+      conversationId = saved[saved.length - 1].conversation_id;
+      history = saved.filter(item => item.conversation_id === conversationId).map(item => ({ role: item.role, content: item.content }));
+      messages.innerHTML = "";
+      history.forEach(item => appendMessage(item.role, item.content));
+    } catch (error) {
+      if (error.status !== 401) QurioApp.toast(error.message, "error");
     }
   }
 
@@ -36,22 +52,25 @@ document.addEventListener("DOMContentLoaded", () => {
     event.preventDefault();
     const text = input.value.trim();
     if (!text) { QurioApp.toast("Enter a question first", "error"); return; }
+    const previousHistory = history.slice();
     appendMessage("user", text);
     history.push({ role: "user", content: text });
     input.value = "";
     const typing = appendTyping();
     document.getElementById("chatStatus").textContent = "Waiting for response";
     try {
-      const payload = { message: text, document_id: select.value || null, history };
+      const payload = { message: text, document_id: select.value || null, history: previousHistory, conversation_id: conversationId };
       const response = await QurioAPI.chat(payload);
       typing.remove();
       const answer = response?.answer || response?.response || response?.message;
       if (typeof answer !== "string") throw new Error("The backend returned no valid assistant response.");
       appendMessage("assistant", answer, response?.sources || response?.references || []);
       history.push({ role: "assistant", content: answer });
+      conversationId = response.conversation_id || conversationId;
       document.getElementById("chatStatus").textContent = "Response delivered";
     } catch (error) {
       typing.remove();
+      history = previousHistory;
       appendMessage("assistant", `${error.message} You can retry your message.`, [], true);
       document.getElementById("chatStatus").textContent = "Connection unavailable";
       QurioApp.toast(error.message, "error");

@@ -55,11 +55,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const completed = !(task.completed || task.status === "completed");
     try {
       await QurioAPI.updateTask(id, { ...task, completed, status: completed ? "completed" : "pending" });
-      if (completed) {
-        const local = QurioApp.getLocalProgress();
-        QurioApp.saveLocalProgress({ firstTask: true, todayMinutes: (local.todayMinutes || 0) + 10 });
-        QurioApp.addXp(10);
-      }
+      if (completed) QurioApp.refreshProgress().catch(error => QurioApp.toast(error.message, "error"));
       await loadTasks();
     }
     catch (error) { QurioApp.toast(error.message, "error"); }
