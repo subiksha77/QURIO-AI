@@ -30,6 +30,7 @@ document.addEventListener("DOMContentLoaded", () => {
       formData.append("file", file);
       try {
         await QurioAPI.uploadDocument(formData);
+        QurioApp.refreshProgress().catch(error => QurioApp.toast(error.message, "error"));
         QurioApp.toast(`${file.name} uploaded successfully`, "success");
       } catch (error) { QurioApp.toast(error.message, "error"); }
     }
@@ -47,12 +48,26 @@ document.addEventListener("DOMContentLoaded", () => {
       const format = d.file_type || d.format || name.split(".").pop().toUpperCase();
       const date = d.created_at || d.uploaded_at;
       const status = d.status || d.processing_status || "uploaded";
-      return `<div class="list-row"><span class="file-icon">${QurioApp.icon("file-text")}</span><div class="row-main"><strong>${QurioApp.escapeHtml(name)}</strong><small>${QurioApp.escapeHtml(format)} · ${date ? new Date(date).toLocaleDateString() : "Upload date unavailable"}</small></div><span class="badge ${status === "failed" ? "badge-danger" : status === "processing" ? "badge-warning" : "badge-success"}">${QurioApp.escapeHtml(status)}</span><button class="icon-button" data-preview="${QurioApp.escapeHtml(id)}" aria-label="Preview ${QurioApp.escapeHtml(name)}">${QurioApp.icon("eye")}</button><button class="icon-button" data-delete="${QurioApp.escapeHtml(id)}" aria-label="Delete ${QurioApp.escapeHtml(name)}">${QurioApp.icon("trash-2")}</button></div>`;
+      return `<div class="list-row"><span class="file-icon">${QurioApp.icon("file-text")}</span><div class="row-main"><strong>${QurioApp.escapeHtml(name)}</strong><small>${QurioApp.escapeHtml(format)} · ${date ? new Date(date).toLocaleDateString() : "Upload date unavailable"}</small></div><span class="badge ${status === "failed" ? "badge-danger" : status === "processing" ? "badge-warning" : "badge-success"}">${QurioApp.escapeHtml(status)}</span><button class="icon-button" data-preview="${QurioApp.escapeHtml(id)}" aria-label="Preview ${QurioApp.escapeHtml(name)}">${QurioApp.icon("eye")}</button><button class="icon-button" data-download="${QurioApp.escapeHtml(id)}" aria-label="Download ${QurioApp.escapeHtml(name)}">${QurioApp.icon("download")}</button><button class="icon-button" data-delete="${QurioApp.escapeHtml(id)}" aria-label="Delete ${QurioApp.escapeHtml(name)}">${QurioApp.icon("trash-2")}</button></div>`;
     }).join("");
     if (window.lucide) lucide.createIcons();
 
     list.querySelectorAll("[data-preview]").forEach(button => button.addEventListener("click", () => preview(button.dataset.preview)));
+    list.querySelectorAll("[data-download]").forEach(button => button.addEventListener("click", () => downloadDocument(button.dataset.download)));
     list.querySelectorAll("[data-delete]").forEach(button => button.addEventListener("click", () => removeDocument(button.dataset.delete)));
+  }
+
+  async function downloadDocument(id) {
+    try {
+      const file = await QurioAPI.downloadDocument(id);
+      const documentData = documents.find(item => String(item.id) === String(id));
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = documentData?.filename || "qurio-document";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) { QurioApp.toast(error.message, "error"); }
   }
 
   function preview(id) {

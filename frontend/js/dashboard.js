@@ -1,84 +1,68 @@
 document.addEventListener("DOMContentLoaded", () => {
   QurioApp.init("dashboard");
-  QurioAPI.getAuthenticatedUser()
-    .then(user => {
-      const profile = user?.user || user;
-      const name = profile?.name || profile?.full_name || profile?.username;
-      if (name) {
-        const hour = new Date().getHours();
-        const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-        document.getElementById("welcomeTitle").textContent = `${greeting}, ${name.split(" ")[0]}`;
-      }
-    })
-    .catch(error => {
-      if (error.status === 401) window.location.href = "login.html";
-      else QurioApp.toast(error.message, "error");
-    });
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  document.getElementById("welcomeTitle").textContent = `${greeting}, learner`;
+
+  const quotes = [
+    ["Small progress every day creates extraordinary results.", "Keep your learning session small, focused and consistent."],
+    ["You do not have to be perfect. Just keep going.", "One honest study block is enough to move today forward."],
+    ["Your future self will thank you for what you study today.", "Choose one important concept and make it clear."]
+  ];
+  const quote = quotes[new Date().getDate() % quotes.length];
+  document.getElementById("dailyQuote").textContent = quote[0];
+  document.getElementById("quoteThought").textContent = quote[1];
 
   Promise.allSettled([
     QurioAPI.listDocuments(),
     QurioAPI.listNotes(),
     QurioAPI.listTasks(),
     QurioAPI.getTraces(),
-    QurioAPI.listQuizzes()
-  ]).then(([documentsResult, notesResult, tasksResult, tracesResult, quizzesResult]) => {
+    QurioAPI.getDashboard()
+  ]).then(([documentsResult, notesResult, tasksResult, tracesResult, dashboardResult]) => {
     const documents = documentsResult.status === "fulfilled" ? documentsResult.value : [];
     const notes = notesResult.status === "fulfilled" ? notesResult.value : [];
     const tasks = tasksResult.status === "fulfilled" ? tasksResult.value : [];
     const traces = tracesResult.status === "fulfilled" ? tracesResult.value : [];
-    const quizzes = quizzesResult.status === "fulfilled" ? quizzesResult.value : [];
+    const dashboard = dashboardResult.status === "fulfilled" ? dashboardResult.value : null;
 
     document.getElementById("docCount").textContent = documentsResult.status === "fulfilled" ? documents.length : "—";
     document.getElementById("noteCount").textContent = notesResult.status === "fulfilled" ? notes.length : "—";
     document.getElementById("taskCount").textContent = tasksResult.status === "fulfilled"
       ? tasks.filter(task => !(task.completed || task.status === "completed")).length : "—";
-    document.getElementById("quizCount").textContent = quizzesResult.status === "fulfilled" ? quizzes.length : "—";
-
+    document.getElementById("quizCount").textContent = dashboard?.counts?.quizzes ?? "—";
     renderDocuments(documents);
     renderTasks(tasks);
     renderActivity(traces);
-  });
 
-  QurioAPI.getProgressOverview().then(progress => {
-    const target = Number(progress.daily_study_target) || 60;
-    const studied = Number(progress.today_minutes) || 0;
-    const percent = Math.min(100, Math.round(studied / target * 100));
+    if (!dashboard) {
+      QurioApp.toast(dashboardResult.reason?.message || "Dashboard data is unavailable.", "error");
+      return;
+    }
+
+    const studied = Number(dashboard.studied_today || 0);
+    const goal = Number(dashboard.daily_goal || 60);
+    const percent = Math.min(100, Math.round(studied / goal * 100));
     document.getElementById("goalPercent").textContent = `${percent}%`;
-    document.getElementById("goalText").textContent = `${studied} of ${target} minutes`;
+    document.getElementById("goalText").textContent = `${studied} of ${goal} minutes`;
     document.getElementById("goalRing").style.background =
       `conic-gradient(var(--primary) ${percent}%, var(--surface-3) ${percent}%)`;
-  }).catch(error => QurioApp.toast(error.message, "error"));
+
+    const completed = Boolean(dashboard.challenge_completed);
+    document.getElementById("challengeProgress").style.width = completed ? "100%" : "0%";
+    document.getElementById("challengeMeta").textContent = completed
+      ? "Completed today"
+      : "Complete a study task in your planner to finish today’s challenge.";
+    const challengeButton = document.getElementById("completeDailyChallenge");
+    challengeButton.textContent = completed ? "Completed" : "Open planner";
+    challengeButton.disabled = completed;
+    if (!completed) challengeButton.addEventListener("click", () => { window.location.href = "planner.html"; });
+  });
 
   QurioAPI.getDailyMotivation().then(data => {
     if (data.quote) document.getElementById("dailyQuote").textContent = data.quote;
-    if (data.explanation) document.getElementById("quoteThought").textContent = data.explanation;
-    const challenge = data.challenge;
-    if (!challenge) return;
-    document.getElementById("dailyChallenge").textContent = challenge.description;
-    const button = document.getElementById("completeDailyChallenge");
-    const progress = document.getElementById("challengeProgress");
-    const meta = document.getElementById("challengeMeta");
-    if (challenge.completed) {
-      progress.style.width = "100%";
-      meta.textContent = "Completed today";
-      button.disabled = true;
-      button.textContent = "Completed";
-      return;
-    }
-    button.addEventListener("click", async () => {
-      button.disabled = true;
-      try {
-        const result = await QurioAPI.completeChallenge(challenge.id);
-        progress.style.width = "100%";
-        meta.textContent = "Completed today";
-        button.textContent = "Completed";
-        QurioApp.toast(result.awarded_xp ? `Challenge complete · +${result.awarded_xp} XP` : "Challenge complete", "success");
-        await QurioApp.refreshProgress();
-      } catch (error) {
-        button.disabled = false;
-        QurioApp.toast(error.message, "error");
-      }
-    });
+    if (data.reflection) document.getElementById("quoteThought").textContent = data.reflection;
+    if (data.challenge) document.getElementById("dailyChallenge").textContent = data.challenge;
   }).catch(error => QurioApp.toast(error.message, "error"));
 
   function renderDocuments(documents) {
@@ -110,7 +94,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderActivity(traces) {
     const el = document.getElementById("recentActivity");
     if (!traces.length) {
-      el.innerHTML = QurioApp.empty("activity", "No recent agent activity", "Backend-provided agent events will appear here.");
+      el.innerHTML = QurioApp.empty("activity", "No recent activity", "Your study and assistant activity will appear here.");
       return;
     }
     el.innerHTML = traces.slice(-6).reverse().map(event => `<div class="activity-row"><span class="activity-dot">${QurioApp.icon("workflow")}</span><div class="row-main"><strong>${QurioApp.escapeHtml(event.agent_name || event.agent || "Agent")}</strong><small>${QurioApp.escapeHtml(event.description || event.event || event.status || "")}</small></div><span class="row-meta">${event.timestamp || event.created_at ? QurioApp.escapeHtml(new Date(event.timestamp || event.created_at).toLocaleString()) : ""}</span></div>`).join("");

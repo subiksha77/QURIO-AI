@@ -9,3 +9,7 @@ backend/.pytest_cache/
 backend/*.db
 /*.db
 backend/uploads/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+backend/data/

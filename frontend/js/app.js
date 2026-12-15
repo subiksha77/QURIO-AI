@@ -162,12 +162,12 @@ window.QurioApp = (() => {
     if (activePage) renderShell(activePage);
     if (window.lucide) lucide.createIcons();
     checkBackend();
-    if (!activePage) return;
-    if (activePage !== "settings") {
+    if (activePage && activePage !== "settings") {
       QurioAPI.getSettings()
         .then(settings => setTheme(settings.theme))
         .catch(error => {
-          if (error.status !== 401) toast(error.message, "error");
+          if (activePage && error.status === 401) window.location.href = "login.html";
+          else if (error.status !== 401) toast(error.message, "error");
         });
     }
     QurioAPI.getAuthenticatedUser()
@@ -177,27 +177,31 @@ window.QurioApp = (() => {
         if (name) {
           const avatar = document.getElementById("profileButton");
           if (avatar) avatar.textContent = name.trim().charAt(0).toUpperCase();
+          const welcome = document.getElementById("welcomeTitle");
+          if (welcome) {
+            const hour = new Date().getHours();
+            const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+            welcome.textContent = `${greeting}, ${name.split(" ")[0]}`;
+          }
         }
       })
       .catch(error => {
-        if (error.status === 401) window.location.href = "login.html";
-        else toast(error.message, "error");
+        if (activePage && error.status === 401) window.location.href = "login.html";
+        else if (error.status !== 401) toast(error.message, "error");
       });
-    refreshProgress();
+    refreshProgress().catch(error => {
+      if (activePage && error.status === 401) window.location.href = "login.html";
+      else if (error.status !== 401) toast(error.message, "error");
+    });
   }
 
-  function refreshProgress() {
-    return QurioAPI.getProgressOverview().then(progress => {
+  async function refreshProgress() {
+    const progress = await QurioAPI.getProgress();
       const streakEl = document.getElementById("topStreak");
       const xpEl = document.getElementById("topXp");
-      if (streakEl) streakEl.textContent = String(progress.current_streak || 0);
+      if (streakEl) streakEl.textContent = String(progress.streak || 0);
       if (xpEl) xpEl.textContent = `${progress.xp || 0} XP`;
-      return progress;
-    }).catch(error => {
-      if (error.status === 401) window.location.href = "login.html";
-      else toast(error.message, "error");
-      return null;
-    });
+    return progress;
   }
 
   function setTheme(theme) {

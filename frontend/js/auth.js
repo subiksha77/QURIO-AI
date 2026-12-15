@@ -29,9 +29,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function showAlert(id, message, type) {
     const alert = document.getElementById(id);
     alert.className = `auth-alert visible ${type}`;
-    const text = document.createElement("span");
-    text.textContent = message;
-    alert.replaceChildren(text);
+    alert.textContent = message;
   }
   function setLoading(button, loading, label) {
     button.disabled = loading;
@@ -175,10 +173,15 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function setupResetPassword(form) {
-    const token = new URLSearchParams(window.location.search).get("token");
+    const token = new URLSearchParams(window.location.search).get("token") || "";
     const password = document.getElementById("resetPassword");
     const confirm = document.getElementById("resetConfirmPassword");
     const submit = document.getElementById("resetSubmit");
+    if (!token) {
+      showAlert("resetAlert", "This password reset link is invalid or missing.", "error");
+      submit.disabled = true;
+      return;
+    }
 
     function validate() {
       const rules = passwordRules(password.value);
@@ -199,7 +202,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     [password, confirm].forEach(input => input.addEventListener("input", validate));
-    if (!token) showAlert("resetAlert", "This password reset link is invalid or missing.", "error");
     validate();
     form.addEventListener("submit", async event => {
       event.preventDefault();

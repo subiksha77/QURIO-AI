@@ -1,42 +1,79 @@
 window.QurioAPI = (() => {
-  let csrfToken = null;
-  let csrfTokenRequest = null;
+  let csrfToken = "";
+  let csrfRequest = null;
+
+  function readCsrfCookie() {
+    const cookie = document.cookie.split("; ").find(item => item.startsWith("qurio_csrf="));
+    return cookie ? decodeURIComponent(cookie.slice("qurio_csrf=".length)) : "";
+  }
+
+  async function ensureCsrf() {
+    if (csrfToken) return csrfToken;
+    if (!csrfRequest) {
+      csrfRequest = fetch(`${API_BASE_URL}${API_ENDPOINTS.authCsrf}`, {
+        credentials: "include",
+        cache: "no-store"
+      }).then(async response => {
+        if (!response.ok) throw new Error("Could not initialize a secure API session.");
+        const data = await response.json();
+        const token = data.csrf_token || readCsrfCookie();
+        if (!token) throw new Error("Could not initialize a secure API session.");
+        csrfToken = token;
+        return token;
+      }).finally(() => { csrfRequest = null; });
+    }
+    return csrfRequest;
+  }
+
+  function clearCsrf() {
+    csrfToken = "";
+    csrfRequest = null;
+  }
 
   async function request(path, options = {}) {
     const method = (options.method || "GET").toUpperCase();
     const headers = { ...(options.headers || {}) };
     if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
-      headers["X-CSRF-Token"] = await getCsrfToken();
+      headers["X-CSRF-Token"] = await ensureCsrf();
     }
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 30000);
-    const requestOptions = { ...options, method, headers, credentials: "include", signal: controller.signal };
-
+    const requestOptions = {
+      ...options,
+      method,
+      headers,
+      credentials: "include",
+      signal: controller.signal
+    };
     if (requestOptions.body && !(requestOptions.body instanceof FormData)) {
       headers["Content-Type"] = headers["Content-Type"] || "application/json";
     }
 
     try {
       const response = await fetch(`${API_BASE_URL}${path}`, requestOptions);
-      let data = null;
-      const contentType = response.headers.get("content-type") || "";
-      if (contentType.includes("application/json")) {
-        data = await response.json();
-      } else {
-        const text = await response.text();
-        data = text ? { detail: text } : null;
+      if (options.responseType === "blob") {
+        if (!response.ok) {
+          const error = new Error(`Request failed (${response.status})`);
+          error.status = response.status;
+          throw error;
+        }
+        return await response.blob();
       }
 
+      const contentType = response.headers.get("content-type") || "";
+      const data = contentType.includes("application/json")
+        ? await response.json()
+        : await response.text().then(text => text ? { detail: text } : null);
       if (!response.ok) {
-        if (response.status === 401 || response.status === 403) csrfToken = null;
+        if (response.status === 401 || response.status === 403) clearCsrf();
         const message = data?.detail || data?.message || `Request failed (${response.status})`;
         const error = new Error(typeof message === "string" ? message : "Request failed");
         error.status = response.status;
         error.data = data;
         throw error;
       }
-      if (path === API_ENDPOINTS.authLogin || path === API_ENDPOINTS.authLogout) csrfToken = null;
+      if (path === API_ENDPOINTS.authLogin || path === API_ENDPOINTS.authLogout) clearCsrf();
       return data;
     } catch (error) {
       if (error.name === "AbortError") throw new Error("The request timed out.");
@@ -45,22 +82,6 @@ window.QurioAPI = (() => {
     } finally {
       clearTimeout(timeout);
     }
-  }
-
-  function getCsrfToken() {
-    if (csrfToken) return Promise.resolve(csrfToken);
-    if (!csrfTokenRequest) {
-      csrfTokenRequest = request(API_ENDPOINTS.authCsrf)
-        .then(data => {
-          if (typeof data?.csrf_token !== "string" || !data.csrf_token) {
-            throw new Error("The backend did not return a valid CSRF token.");
-          }
-          csrfToken = data.csrf_token;
-          return csrfToken;
-        })
-        .finally(() => { csrfTokenRequest = null; });
-    }
-    return csrfTokenRequest;
   }
 
   const unwrapArray = (data, keys = []) => {
@@ -74,40 +95,45 @@ window.QurioAPI = (() => {
   return {
     health: () => request(API_ENDPOINTS.health),
     listDocuments: async () => unwrapArray(await request(API_ENDPOINTS.documents), ["documents", "items"]),
-    uploadDocument: (formData) => request(API_ENDPOINTS.uploadDocument, { method: "POST", body: formData }),
-    deleteDocument: (id) => request(`${API_ENDPOINTS.deleteDocument}/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    uploadDocument: formData => request(API_ENDPOINTS.uploadDocument, { method: "POST", body: formData }),
+    downloadDocument: id => request(`${API_ENDPOINTS.documents}/${encodeURIComponent(id)}/download`, { responseType: "blob" }),
+    deleteDocument: id => request(`${API_ENDPOINTS.documents}/${encodeURIComponent(id)}`, { method: "DELETE" }),
     analyzeDocument: (id, payload = {}) => request(`${API_ENDPOINTS.analyze}/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify(payload) }),
-    chat: (payload) => request(API_ENDPOINTS.chat, { method: "POST", body: JSON.stringify(payload) }),
-    getTraces: async () => unwrapArray(await request(API_ENDPOINTS.traces), ["tasks", "traces", "events", "items"]),
-    getAgentTaskTrace: id => request(`${API_ENDPOINTS.agentTasks}/${encodeURIComponent(id)}/trace`),
-    listNotes: async () => unwrapArray(await request(API_ENDPOINTS.notes), ["notes", "items"]),
-    generateNotes: (payload) => request(API_ENDPOINTS.generateNotes, { method: "POST", body: JSON.stringify(payload) }),
+    chat: payload => request(API_ENDPOINTS.chat, { method: "POST", body: JSON.stringify(payload) }),
+    getChatHistory: () => request(API_ENDPOINTS.chatHistory),
+    getTraces: async () => unwrapArray(await request(API_ENDPOINTS.traces), ["traces", "items"]),
+    listNotes: async search => unwrapArray(await request(`${API_ENDPOINTS.notes}${search ? `?search=${encodeURIComponent(search)}` : ""}`), ["notes", "items"]),
+    getNote: id => request(`${API_ENDPOINTS.notes}/${encodeURIComponent(id)}`),
+    createNote: payload => request(API_ENDPOINTS.notes, { method: "POST", body: JSON.stringify(payload) }),
+    updateNote: (id, payload) => request(`${API_ENDPOINTS.notes}/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(payload) }),
+    deleteNote: id => request(`${API_ENDPOINTS.notes}/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    generateNotes: payload => request(API_ENDPOINTS.generateNotes, { method: "POST", body: JSON.stringify(payload) }),
     listTasks: async () => unwrapArray(await request(API_ENDPOINTS.tasks), ["tasks", "items"]),
-    listQuizzes: async () => unwrapArray(await request(API_ENDPOINTS.quizzes), ["quizzes", "items"]),
-    createTask: (payload) => request(API_ENDPOINTS.tasks, { method: "POST", body: JSON.stringify(payload) }),
+    createTask: payload => request(API_ENDPOINTS.tasks, { method: "POST", body: JSON.stringify(payload) }),
     updateTask: (id, payload) => request(`${API_ENDPOINTS.tasks}/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(payload) }),
-    deleteTask: (id) => request(`${API_ENDPOINTS.tasks}/${encodeURIComponent(id)}`, { method: "DELETE" }),
-    generateQuiz: (payload) => request(API_ENDPOINTS.generateQuiz, { method: "POST", body: JSON.stringify(payload) }),
+    deleteTask: id => request(`${API_ENDPOINTS.tasks}/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    listQuizzes: async () => unwrapArray(await request(API_ENDPOINTS.quizHistory), ["quizzes", "items"]),
+    generateQuiz: payload => request(API_ENDPOINTS.generateQuiz, { method: "POST", body: JSON.stringify(payload) }),
     submitQuiz: (id, answers) => request(`${API_ENDPOINTS.quizzes}/${encodeURIComponent(id)}/submit`, { method: "POST", body: JSON.stringify({ answers }) }),
     getSecurityEvents: async () => unwrapArray(await request(API_ENDPOINTS.securityEvents), ["events", "items"]),
-    getSecuritySummary: () => request(API_ENDPOINTS.securitySummary),
+    getSessions: async () => unwrapArray(await request(API_ENDPOINTS.sessions), ["sessions", "items"]),
+    revokeSession: id => request(`${API_ENDPOINTS.sessions}/${encodeURIComponent(id)}`, { method: "DELETE" }),
     getSettings: () => request(API_ENDPOINTS.settings),
     updateSettings: payload => request(API_ENDPOINTS.settings, { method: "PUT", body: JSON.stringify(payload) }),
-    getProgressOverview: () => request(API_ENDPOINTS.progressOverview),
-    getProgressStreak: () => request(API_ENDPOINTS.progressStreak),
-    getProgressAchievements: async () => unwrapArray(await request(API_ENDPOINTS.progressAchievements), ["achievements", "items"]),
-    getProgressActivity: async () => unwrapArray(await request(API_ENDPOINTS.progressActivity), ["activity", "items"]),
-    getDailyMotivation: () => request(API_ENDPOINTS.motivationDaily),
-    checkIn: () => request(API_ENDPOINTS.motivationCheckIn, { method: "POST" }),
-    completeChallenge: challengeId => request(API_ENDPOINTS.motivationChallenge, { method: "POST", body: JSON.stringify({ challenge_id: challengeId }) }),
-    createGameSession: gameType => request(API_ENDPOINTS.gameSessions, { method: "POST", body: JSON.stringify({ game_type: gameType }) }),
-    submitGameSession: (id, payload) => request(`${API_ENDPOINTS.gameSessions}/${encodeURIComponent(id)}/submit`, { method: "POST", body: JSON.stringify(payload) }),
-    listGameSessions: () => request(API_ENDPOINTS.gameSessions),
+    updateProfile: payload => request(API_ENDPOINTS.profile, { method: "PATCH", body: JSON.stringify(payload) }),
+    getDashboard: () => request(API_ENDPOINTS.dashboard),
+    getProgress: () => request(API_ENDPOINTS.progress),
+    getProgressOverview: () => request(API_ENDPOINTS.progress),
+    getDailyMotivation: () => request(API_ENDPOINTS.motivation),
     register: payload => request(API_ENDPOINTS.authRegister, { method: "POST", body: JSON.stringify(payload) }),
     login: payload => request(API_ENDPOINTS.authLogin, { method: "POST", body: JSON.stringify(payload) }),
     logout: () => request(API_ENDPOINTS.authLogout, { method: "POST" }),
     getAuthenticatedUser: () => request(API_ENDPOINTS.authMe),
     forgotPassword: payload => request(API_ENDPOINTS.authForgotPassword, { method: "POST", body: JSON.stringify(payload) }),
     resetPassword: payload => request(API_ENDPOINTS.authResetPassword, { method: "POST", body: JSON.stringify(payload) }),
+    startGame: payload => request(API_ENDPOINTS.gameSessions, { method: "POST", body: JSON.stringify(payload) }),
+    flipGameCard: (id, cardIndex) => request(`${API_ENDPOINTS.gameSessions}/${encodeURIComponent(id)}/flip`, { method: "POST", body: JSON.stringify({ card_index: cardIndex }) }),
+    startFocusTimer: id => request(`${API_ENDPOINTS.gameSessions}/${encodeURIComponent(id)}/start`, { method: "POST" }),
+    completeGame: (id, payload) => request(`${API_ENDPOINTS.gameSessions}/${encodeURIComponent(id)}/complete`, { method: "POST", body: JSON.stringify(payload) })
   };
 })();

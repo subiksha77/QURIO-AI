@@ -8,28 +8,27 @@ document.addEventListener("DOMContentLoaded", () => {
   ];
   let index = new Date().getDate() % quotes.length;
   let currentQuote = quotes[index];
-  let challenge = null;
-
-  function show() {
-    currentQuote = quotes[index];
-    document.getElementById("boostQuote").textContent = `“${currentQuote[0]}”`;
-    document.getElementById("boostExplanation").textContent = currentQuote[1];
-  }
   show();
+
   QurioAPI.getDailyMotivation().then(data => {
-    currentQuote = [data.quote, data.explanation];
-    document.getElementById("boostQuote").textContent = `“${currentQuote[0]}”`;
-    document.getElementById("boostExplanation").textContent = currentQuote[1];
-    challenge = data.challenge;
-    if (!challenge) return;
-    document.getElementById("motivationChallenge").textContent = challenge.description;
-    if (challenge.completed) setChallengeCompleted();
+    if (data.quote && data.reflection) currentQuote = [data.quote, data.reflection];
+    show();
+    document.getElementById("motivationChallenge").textContent = data.challenge || "Complete one study task today.";
+    const completed = Boolean(data.challenge_completed);
+    document.getElementById("motivationChallengeStatus").textContent = completed
+      ? "Completed today."
+      : "Complete a study task in your planner to finish today’s challenge.";
+    const button = document.getElementById("completeMotivationChallenge");
+    button.textContent = completed ? "Completed" : "Open planner";
+    button.disabled = completed;
+    if (!completed) button.addEventListener("click", () => { window.location.href = "planner.html"; });
   }).catch(error => QurioApp.toast(error.message, "error"));
 
   document.getElementById("randomBoost").addEventListener("click", () => {
     let next = index;
     while (next === index) next = Math.floor(Math.random() * quotes.length);
     index = next;
+    currentQuote = quotes[index];
     show();
     QurioApp.toast("A fresh boost for you");
   });
@@ -41,41 +40,15 @@ document.addEventListener("DOMContentLoaded", () => {
       QurioApp.toast("Could not access the clipboard", "error");
     }
   });
-  document.getElementById("saveBoost").addEventListener("click", async () => {
+  document.getElementById("saveBoost").addEventListener("click", () => {
     const saved = JSON.parse(localStorage.getItem("qurio-favourite-quotes") || "[]");
     if (!saved.includes(currentQuote[0])) saved.push(currentQuote[0]);
     localStorage.setItem("qurio-favourite-quotes", JSON.stringify(saved));
-    const button = document.getElementById("saveBoost");
-    button.disabled = true;
-    try {
-      const result = await QurioAPI.checkIn();
-      QurioApp.toast(result.awarded_xp ? `Quote saved · +${result.awarded_xp} XP` : "Quote saved", "success");
-      await QurioApp.refreshProgress();
-    } catch (error) {
-      QurioApp.toast(`Quote saved locally. ${error.message}`, "error");
-    } finally {
-      button.disabled = false;
-    }
-  });
-  document.getElementById("completeMotivationChallenge").addEventListener("click", async event => {
-    const button = event.currentTarget;
-    if (!challenge) return;
-    button.disabled = true;
-    try {
-      const result = await QurioAPI.completeChallenge(challenge.id);
-      setChallengeCompleted();
-      QurioApp.toast(result.awarded_xp ? `Challenge complete · +${result.awarded_xp} XP` : "Challenge complete", "success");
-      await QurioApp.refreshProgress();
-    } catch (error) {
-      button.disabled = false;
-      QurioApp.toast(error.message, "error");
-    }
+    QurioApp.toast("Quote saved on this device", "success");
   });
 
-  function setChallengeCompleted() {
-    document.getElementById("motivationChallengeStatus").textContent = "Completed today.";
-    const button = document.getElementById("completeMotivationChallenge");
-    button.textContent = "Completed";
-    button.disabled = true;
+  function show() {
+    document.getElementById("boostQuote").textContent = `“${currentQuote[0]}”`;
+    document.getElementById("boostExplanation").textContent = currentQuote[1];
   }
 });

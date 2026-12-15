@@ -1,11 +1,13 @@
 document.addEventListener("DOMContentLoaded", () => {
   QurioApp.init("security");
-  Promise.allSettled([QurioAPI.getSecurityEvents(), QurioAPI.getTraces()])
-    .then(([eventsResult, tracesResult]) => {
+  Promise.allSettled([QurioAPI.getSecurityEvents(), QurioAPI.getTraces(), QurioAPI.getSessions()])
+    .then(([eventsResult, tracesResult, sessionsResult]) => {
       const events = eventsResult.status === "fulfilled" ? eventsResult.value : null;
       const traces = tracesResult.status === "fulfilled" ? tracesResult.value : null;
+      const sessions = sessionsResult.status === "fulfilled" ? sessionsResult.value : null;
       renderEvents(events);
       renderTimeline(traces);
+      renderSessions(sessions);
     });
 
   function renderEvents(events) {
@@ -32,6 +34,25 @@ document.addEventListener("DOMContentLoaded", () => {
       const duration = t.duration_ms != null ? `${t.duration_ms} ms` : t.duration;
       return `<div class="trace-item"><span class="trace-dot ${dot}"></span><strong>${QurioApp.escapeHtml(t.agent_name || t.agent || "Agent")}</strong><p style="margin:4px 0;color:var(--muted)">${QurioApp.escapeHtml(t.description || t.event || t.message || "")}</p><div class="trace-meta"><span class="badge ${dot === "failed" ? "badge-danger" : dot === "warning" ? "badge-warning" : "badge-info"}">${QurioApp.escapeHtml(status)}</span>${time ? `<span>${QurioApp.escapeHtml(new Date(time).toLocaleString())}</span>` : ""}${duration ? `<span>${QurioApp.escapeHtml(duration)}</span>` : ""}</div></div>`;
     }).join("");
+  }
+  function renderSessions(sessions) {
+    const el = document.getElementById("activeSessions");
+    if (!sessions) { el.innerHTML = QurioApp.errorState("Session information is unavailable."); return; }
+    if (!sessions.length) { el.innerHTML = QurioApp.empty("monitor", "No active sessions", "Sign in again to create a session."); return; }
+    el.innerHTML = sessions.map(session => `<div class="list-row"><span class="file-icon">${QurioApp.icon(session.current ? "laptop" : "monitor")}</span><div class="row-main"><strong>${session.current ? "This session" : "Other session"}</strong><small>Last active ${QurioApp.escapeHtml(new Date(session.last_seen_at).toLocaleString())} · Expires ${QurioApp.escapeHtml(new Date(session.expires_at).toLocaleString())}</small></div><button class="btn btn-secondary" data-revoke-session="${QurioApp.escapeHtml(session.id)}">Revoke</button></div>`).join("");
+    el.querySelectorAll("[data-revoke-session]").forEach(button => button.addEventListener("click", async () => {
+      try {
+        await QurioAPI.revokeSession(button.dataset.revokeSession);
+        QurioApp.toast("Session revoked", "success");
+        if (sessions.find(item => item.id === button.dataset.revokeSession)?.current) {
+          window.location.href = "login.html";
+          return;
+        }
+        const refreshed = await QurioAPI.getSessions();
+        renderSessions(refreshed);
+      } catch (error) { QurioApp.toast(error.message, "error"); }
+    }));
+    if (window.lucide) lucide.createIcons();
   }
   function setCounts(events) {
     document.getElementById("eventCount").textContent = events ? events.length : "—";

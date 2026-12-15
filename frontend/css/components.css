@@ -22,6 +22,7 @@
 .badge-danger { color: var(--danger); background: rgba(255,113,133,.10); }
 .badge-info { color: var(--cyan); background: rgba(85,199,250,.10); }
 .modal-backdrop { position: fixed; z-index: 80; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(3,5,12,.72); backdrop-filter: blur(8px); }
+.modal-backdrop[hidden] { display: none; }
 .modal { width: min(560px,100%); max-height: 90vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 28px 80px rgba(0,0,0,.4); }
 .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; border-bottom: 1px solid var(--border); }
 .modal-header h2 { margin: 0; font-size: 18px; }
