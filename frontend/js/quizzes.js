@@ -5,7 +5,12 @@ document.addEventListener("DOMContentLoaded", () => {
   let quizId = "";
   let questions = [];
   let submitted = false;
+  let quizTopic = "General";
   loadDocuments();
+  QurioAPI.getSettings().then(settings => {
+    const language = document.getElementById("quizLanguage");
+    if (language && settings.language) language.value = settings.language;
+  }).catch(() => {});
   document.getElementById("generateQuiz").addEventListener("click", generateQuiz);
 
   async function loadDocuments() {
@@ -28,7 +33,16 @@ document.addEventListener("DOMContentLoaded", () => {
     button.disabled = true;
     area.innerHTML = QurioApp.loading("Generating quiz questions...");
     try {
-      const result = await QurioAPI.generateQuiz({ document_id: select.value });
+      const topic = document.getElementById("quizTopic").value.trim() || "General";
+      quizTopic = topic;
+      const language = document.getElementById("quizLanguage").value;
+      const difficulty = document.getElementById("quizDifficulty").value;
+      const result = await QurioAPI.generateQuiz({
+        document_id: select.value,
+        topic,
+        language,
+        difficulty
+      });
       quizId = result?.quiz_id || "";
       questions = result?.questions || [];
       if (!quizId || !Array.isArray(questions) || !questions.length || questions.some(question =>
@@ -48,20 +62,40 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function renderQuiz() {
-    area.innerHTML = questions.map((question, index) =>
-      `<article class="card question-card"><div class="card-body"><strong>${index + 1}. ${QurioApp.escapeHtml(question.question)}</strong><div class="grid" style="gap:8px;margin-top:14px">${question.options.map((option, optionIndex) => `<label class="option-label"><input type="radio" name="question-${index}" value="${optionIndex}"><span>${QurioApp.escapeHtml(option)}</span></label>`).join("")}</div><div class="explanation" data-explanation="${index}" hidden></div></div></article>`
-    ).join("") + '<div class="card"><div class="card-body" style="display:flex;justify-content:flex-end;gap:10px"><button class="btn btn-secondary" id="restartQuiz">Restart</button><button class="btn btn-primary" id="submitQuiz">Submit answers</button></div></div>';
+    area.innerHTML = questions.map((question, index) => {
+      const type = question.question_type || "multiple_choice";
+      const answerControl = type === "short_answer"
+        ? `<label class="field"><span>Answer</span><textarea name="question-${index}" maxlength="2000" aria-label="Answer to question ${index + 1}"></textarea></label>`
+        : `<div class="grid" style="gap:8px;margin-top:14px">${question.options.map((option, optionIndex) => `<label class="option-label"><input type="radio" name="question-${index}" value="${optionIndex}"><span>${QurioApp.escapeHtml(option)}</span></label>`).join("")}</div>`;
+      return `<article class="card question-card"><div class="card-body"><strong>${index + 1}. ${QurioApp.escapeHtml(question.question)}</strong><div style="margin-top:14px">${answerControl}</div><div class="explanation" data-explanation="${index}" hidden></div></div></article>`;
+    }).join("") + '<div class="card"><div class="card-body" style="display:flex;justify-content:flex-end;gap:10px"><button class="btn btn-secondary" id="restartQuiz">Restart</button><button class="btn btn-primary" id="submitQuiz">Submit answers</button></div></div>';
     document.getElementById("submitQuiz").addEventListener("click", submitQuiz);
     document.getElementById("restartQuiz").addEventListener("click", generateQuiz);
   }
 
   async function submitQuiz() {
     if (submitted) return;
-    const answers = questions.map((_, index) => {
+    const answers = questions.map((question, index) => {
+      if ((question.question_type || "multiple_choice") === "short_answer") {
+        const text = area.querySelector(`textarea[name="question-${index}"]`)?.value.trim() || "";
+        return {
+          question_id: question.id,
+          selected_index: null,
+          selected_text: text
+        };
+      }
       const selected = area.querySelector(`input[name="question-${index}"]:checked`);
-      return selected ? Number(selected.value) : -1;
+      return {
+        question_id: question.id,
+        selected_index: selected ? Number(selected.value) : null,
+        selected_text: null
+      };
     });
-    if (answers.includes(-1)) {
+    if (answers.some((answer, index) => {
+      return (questions[index].question_type || "multiple_choice") === "short_answer"
+        ? !answer.selected_text
+        : answer.selected_index === null;
+    })) {
       QurioApp.toast("Answer every question before submitting.", "error");
       return;
     }
@@ -72,19 +106,29 @@ document.addEventListener("DOMContentLoaded", () => {
       const result = await QurioAPI.submitQuiz(quizId, answers);
       const results = result?.results;
       const score = Number(result?.score);
-      const total = Number(result?.total);
-      const percent = Number(result?.percent);
+      const total = Number(result?.total_questions);
+      const percent = Number(result?.percentage);
+      const awardedXp = Number(result?.awarded_xp);
       if (!Array.isArray(results) || results.length !== questions.length ||
           !Number.isFinite(score) || !Number.isFinite(total) || !Number.isFinite(percent) ||
+          !Number.isFinite(awardedXp) || awardedXp < 0 ||
           total !== questions.length || score < 0 || score > total || percent < 0 || percent > 100 ||
-          results.some((item, index) => !item || !Number.isInteger(item.correct_index) ||
-            item.correct_index < 0 || item.correct_index >= questions[index].options.length ||
-            item.selected_index !== answers[index])) {
+          results.some((item, index) => !item || item.question_id !== questions[index].id ||
+            ((questions[index].question_type || "multiple_choice") !== "short_answer" &&
+              (!Number.isInteger(item.correct_index) ||
+              item.correct_index < 0 || item.correct_index >= questions[index].options.length ||
+              item.selected_index !== answers[index].selected_index)))) {
         throw new Error("The backend returned an invalid quiz result.");
       }
 
       submitted = true;
       results.forEach((answer, index) => {
+        if ((questions[index].question_type || "multiple_choice") === "short_answer") {
+          const explanation = area.querySelector(`[data-explanation="${index}"]`);
+          explanation.hidden = false;
+          explanation.textContent = answer.explanation || (answer.is_correct ? "Correct answer." : "Review the suggested answer.");
+          return;
+        }
         const labels = area.querySelectorAll(`input[name="question-${index}"]`);
         labels.forEach((radio, optionIndex) => {
           const label = radio.closest(".option-label");
@@ -96,7 +140,22 @@ document.addEventListener("DOMContentLoaded", () => {
         explanation.hidden = false;
         explanation.textContent = answer.explanation || (answer.selected_index === answer.correct_index ? "Correct answer." : "Review the correct answer.");
       });
-      area.insertAdjacentHTML("afterbegin", `<article class="card score-card"><span class="eyebrow">Your score</span><strong>${percent}%</strong><p style="color:var(--muted)">${score} of ${total} answers correct</p><small style="color:var(--muted)">${score * 5} account XP awarded</small></article>`);
+      area.insertAdjacentHTML("afterbegin", `<article class="card score-card"><span class="eyebrow">Your score</span><strong>${percent}%</strong><p style="color:var(--muted)">${score} of ${total} answers correct</p><small style="color:var(--muted)">${awardedXp} account XP awarded</small><div style="margin-top:14px;display:flex;justify-content:center;gap:8px"><button class="btn btn-secondary" id="recordPreAssessment">Record pre-learning</button><button class="btn btn-secondary" id="recordPostAssessment">Record post-learning</button></div></article>`);
+      const recordAssessment = stage => async () => {
+        try {
+          await QurioAPI.recordComprehensionAssessment({
+            quiz_id: quizId,
+            document_id: select.value || null,
+            topic: quizTopic,
+            stage
+          });
+          QurioApp.toast(`${stage === "pre" ? "Pre-learning" : "Post-learning"} assessment recorded`, "success");
+        } catch (error) {
+          QurioApp.toast(error.message, "error");
+        }
+      };
+      document.getElementById("recordPreAssessment").addEventListener("click", recordAssessment("pre"));
+      document.getElementById("recordPostAssessment").addEventListener("click", recordAssessment("post"));
       await QurioApp.refreshProgress();
     } catch (error) {
       QurioApp.toast(error.message, "error");

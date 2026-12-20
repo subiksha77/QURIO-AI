@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from . import models
-from .config import FRONTEND_ORIGIN, UPLOAD_DIR
+from .config import FRONTEND_ORIGINS, UPLOAD_DIR
 from .database import Base, SessionLocal, engine
 from .routes import account, agents, auth, documents, games, notes, planner, quizzes
 from .security import verify_csrf_request
@@ -30,7 +30,7 @@ async def csrf_middleware(request: Request, call_next):
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[FRONTEND_ORIGIN],
+    allow_origins=FRONTEND_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "X-CSRF-Token"],
@@ -40,7 +40,42 @@ app.add_middleware(
 @app.on_event("startup")
 def initialize_database():
     Base.metadata.create_all(bind=engine)
+    _ensure_sqlite_ghci_columns()
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _ensure_sqlite_ghci_columns():
+    if not str(engine.url).startswith("sqlite"):
+        return
+    migrations = {
+        "user_settings": {
+            "language": "VARCHAR(2) NOT NULL DEFAULT 'en'",
+            "learner_level": "VARCHAR(20) NOT NULL DEFAULT 'intermediate'",
+            "text_size": "VARCHAR(5) NOT NULL DEFAULT '16px'",
+            "high_contrast": "BOOLEAN NOT NULL DEFAULT 0",
+            "low_bandwidth": "BOOLEAN NOT NULL DEFAULT 0",
+        },
+        "quizzes": {
+            "topic": "VARCHAR(120) NOT NULL DEFAULT 'General'",
+            "language": "VARCHAR(2) NOT NULL DEFAULT 'en'",
+        },
+        "document_chunks": {
+            "page_number": "INTEGER",
+            "section": "VARCHAR(255)",
+        },
+        "quiz_questions": {
+            "question_type": "VARCHAR(20) NOT NULL DEFAULT 'multiple_choice'",
+            "correct_text": "TEXT",
+        },
+    }
+    with engine.begin() as connection:
+        for table_name, columns in migrations.items():
+            existing = {row[1] for row in connection.exec_driver_sql(f"PRAGMA table_info({table_name})")}
+            for column_name, definition in columns.items():
+                if column_name not in existing:
+                    connection.exec_driver_sql(
+                        f"ALTER TABLE {table_name} ADD COLUMN {column_name} {definition}"
+                    )
 
 
 @app.get("/api/health")

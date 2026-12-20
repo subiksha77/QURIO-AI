@@ -1,4 +1,5 @@
 import re
+import shutil
 import uuid
 import zipfile
 from io import BytesIO
@@ -25,11 +26,12 @@ async def extract_uploaded_file(upload: UploadFile) -> tuple[str, str, str, list
     extension = Path(filename).suffix.lower().lstrip(".")
     if extension not in ALLOWED_EXTENSIONS:
         raise HTTPException(status_code=415, detail="Only PDF, DOCX, and TXT files are supported.")
-    content = await upload.read(config.MAX_UPLOAD_SIZE_MB * 1024 * 1024 + 1)
+    max_upload_bytes = config.MAX_UPLOAD_SIZE_MB * 1024 * 1024
+    content = await upload.read(max_upload_bytes + 1)
     if not content:
         raise HTTPException(status_code=422, detail="The uploaded file is empty.")
-    if len(content) > config.MAX_UPLOAD_SIZE_MB * 1024 * 1024:
-        raise HTTPException(status_code=413, detail=f"File size exceeds the {config.MAX_UPLOAD_SIZE_MB} MB limit.")
+    if len(content) > max_upload_bytes:
+        raise HTTPException(status_code=413, detail=f"Files must be {config.MAX_UPLOAD_SIZE_MB} MB or smaller.")
 
     try:
         if extension == "pdf":
@@ -38,7 +40,29 @@ async def extract_uploaded_file(upload: UploadFile) -> tuple[str, str, str, list
             with pymupdf.open(stream=content, filetype="pdf") as document:
                 if document.is_encrypted:
                     raise ValueError("Encrypted PDFs are not supported.")
-                text = "\n".join(page.get_text() for page in document)
+                page_texts = []
+                for page in document:
+                    page_text = page.get_text()
+                    if not page_text.strip():
+                        try:
+                            if not shutil.which("tesseract"):
+                                raise HTTPException(
+                                    status_code=503,
+                                    detail="Scanned PDF OCR is unavailable because Tesseract is not installed.",
+                                )
+                            text_page = page.get_textpage_ocr(
+                                language=config.OCR_LANGUAGES,
+                                dpi=300,
+                                full=True,
+                            )
+                            page_text = page.get_text("text", textpage=text_page)
+                        except Exception as error:
+                            raise HTTPException(
+                                status_code=503,
+                                detail="This scanned PDF needs Tesseract OCR and the configured language data.",
+                            ) from error
+                    page_texts.append(page_text)
+                text = "\n".join(page_texts)
         elif extension == "docx":
             with zipfile.ZipFile(BytesIO(content)) as archive:
                 if "word/document.xml" not in archive.namelist():
@@ -47,6 +71,8 @@ async def extract_uploaded_file(upload: UploadFile) -> tuple[str, str, str, list
             text = "\n".join(paragraph.text for paragraph in word.paragraphs)
         else:
             text = content.decode("utf-8-sig")
+    except HTTPException:
+        raise
     except Exception as error:
         raise HTTPException(status_code=422, detail="The file is corrupt, encrypted, or could not be processed.") from error
 

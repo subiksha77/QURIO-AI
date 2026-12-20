@@ -11,7 +11,7 @@ from .. import config, models
 from ..database import get_db
 from ..mail import send_password_reset
 from ..models import utcnow
-from ..schemas import ForgotPasswordRequest, LoginRequest, RegisterRequest, ResetPasswordRequest
+from ..schemas import ForgotPasswordRequest, LoginRequest, ProfileUpdate, RegisterRequest, ResetPasswordRequest
 from ..security import (
     check_rate_limit,
     clear_session,
@@ -98,6 +98,19 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
 @router.get("/me")
 def me(request: Request, db: Session = Depends(get_db)):
     return {"user": public_user(require_user(request, db))}
+
+
+@router.patch("/profile")
+def update_profile(
+    payload: ProfileUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    user = require_user(request, db)
+    user.name = payload.name.strip()
+    db.commit()
+    db.refresh(user)
+    return public_user(user)
 
 
 @router.post("/forgot-password")

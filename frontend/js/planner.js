@@ -54,7 +54,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const task = tasks.find(t => String(t.id) === String(id)); if (!task) return;
     const completed = !(task.completed || task.status === "completed");
     try {
-      await QurioAPI.updateTask(id, { ...task, completed, status: completed ? "completed" : "pending" });
+      await QurioAPI.updateTask(id, { completed, status: completed ? "completed" : "pending" });
       await loadTasks();
       if (completed) await QurioApp.refreshProgress();
     }

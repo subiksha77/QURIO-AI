@@ -10,10 +10,19 @@ APP_ENV = os.getenv("APP_ENV", "development").lower()
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./qurio.db")
 SECRET_KEY = os.getenv("SECRET_KEY", "")
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:5500").rstrip("/")
+FRONTEND_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("FRONTEND_ORIGINS", f"{FRONTEND_ORIGIN},http://127.0.0.1:5500").split(",")
+    if origin.strip()
+]
 SESSION_IDLE_TIMEOUT_MINUTES = int(os.getenv("SESSION_IDLE_TIMEOUT_MINUTES", "60"))
 SESSION_MAX_AGE_HOURS = int(os.getenv("SESSION_MAX_AGE_HOURS", "12"))
 SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", str(APP_ENV == "production")).lower() in {"1", "true", "yes"}
 MAX_UPLOAD_SIZE_MB = int(os.getenv("MAX_UPLOAD_SIZE_MB", "20"))
+OCR_LANGUAGES = os.getenv("OCR_LANGUAGES", "eng+tam+hin")
+AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
+DOCUMENT_STORAGE_BACKEND = os.getenv("DOCUMENT_STORAGE_BACKEND", "local").lower()
+S3_BUCKET = os.getenv("S3_BUCKET", "")
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", str(BACKEND_DIR / "uploads"))).resolve()
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
@@ -33,3 +42,6 @@ if SESSION_IDLE_TIMEOUT_MINUTES < 1 or SESSION_MAX_AGE_HOURS < 1:
 
 if MAX_UPLOAD_SIZE_MB < 1:
     raise RuntimeError("MAX_UPLOAD_SIZE_MB must be positive.")
+
+if DOCUMENT_STORAGE_BACKEND not in {"local", "s3"}:
+    raise RuntimeError("DOCUMENT_STORAGE_BACKEND must be 'local' or 's3'.")

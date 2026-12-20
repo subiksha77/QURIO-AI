@@ -6,7 +6,7 @@ from .. import models
 from ..database import get_db
 from ..dependencies import current_user
 from ..schemas import PlanCreate, TaskCreate, TaskUpdate
-from ..services import award_xp, touch_activity
+from ..services import award_daily_challenge_xp, award_xp, touch_activity
 
 router = APIRouter(tags=["planner"])
 
@@ -107,6 +107,7 @@ def update_task(
         task.completed_at = models.utcnow()
         touch_activity(db, user.id, tasks_completed=1)
         award_xp(db, user.id, f"task-completed:{task.id}", "task_completed", 10)
+        award_daily_challenge_xp(db, user.id)
     elif not task.completed and previous_completed:
         task.completed_at = None
     db.commit()

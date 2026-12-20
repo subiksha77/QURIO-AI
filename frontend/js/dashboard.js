@@ -40,6 +40,10 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
+    if (dashboard.user?.name) {
+      document.getElementById("welcomeTitle").textContent = `${greeting}, ${dashboard.user.name}`;
+    }
+
     const studied = Number(dashboard.studied_today || 0);
     const goal = Number(dashboard.daily_goal || 60);
     const percent = Math.min(100, Math.round(studied / goal * 100));
@@ -48,21 +52,24 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("goalRing").style.background =
       `conic-gradient(var(--primary) ${percent}%, var(--surface-3) ${percent}%)`;
 
-    const completed = Boolean(dashboard.challenge_completed);
-    document.getElementById("challengeProgress").style.width = completed ? "100%" : "0%";
-    document.getElementById("challengeMeta").textContent = completed
-      ? "Completed today"
-      : "Complete a study task in your planner to finish today’s challenge.";
-    const challengeButton = document.getElementById("completeDailyChallenge");
-    challengeButton.textContent = completed ? "Completed" : "Open planner";
-    challengeButton.disabled = completed;
-    if (!completed) challengeButton.addEventListener("click", () => { window.location.href = "planner.html"; });
   });
 
   QurioAPI.getDailyMotivation().then(data => {
     if (data.quote) document.getElementById("dailyQuote").textContent = data.quote;
-    if (data.reflection) document.getElementById("quoteThought").textContent = data.reflection;
-    if (data.challenge) document.getElementById("dailyChallenge").textContent = data.challenge;
+    if (data.reflection || data.explanation) document.getElementById("quoteThought").textContent = data.reflection || data.explanation;
+    if (typeof data.challenge === "object") {
+      document.getElementById("dailyChallenge").textContent = data.challenge.description;
+      const completed = data.challenge.completed === true;
+      document.getElementById("challengeProgress").style.width = completed ? "100%" : "0%";
+      document.getElementById("challengeMeta").textContent = completed
+        ? "Completed today"
+        : "Complete a study task in your planner to finish today’s challenge.";
+      const challengeButton = document.getElementById("completeDailyChallenge");
+      challengeButton.textContent = completed ? "Completed" : "Open planner";
+      challengeButton.disabled = completed;
+      if (!completed) challengeButton.addEventListener("click", () => { window.location.href = "planner.html"; });
+    }
+    else if (data.challenge) document.getElementById("dailyChallenge").textContent = data.challenge;
   }).catch(error => QurioApp.toast(error.message, "error"));
 
   function renderDocuments(documents) {

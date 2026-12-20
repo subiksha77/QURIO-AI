@@ -2,7 +2,7 @@ import json
 import re
 import urllib.error
 import urllib.request
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from fastapi import HTTPException
@@ -53,6 +53,10 @@ def finish_agent_task(db: Session, task: models.AgentTask, status: str, output: 
 
 
 def call_llm(messages: list[dict[str, str]], *, json_mode: bool = False) -> str:
+    if config.LLM_PROVIDER == "bedrock":
+        if not config.LLM_MODEL:
+            raise HTTPException(status_code=503, detail="AI generation is unavailable until a Bedrock model is configured.")
+        return _call_bedrock(messages, json_mode=json_mode)
     if not config.LLM_API_KEY or not config.LLM_MODEL or config.LLM_PROVIDER not in {"openai_compatible", "openai"}:
         raise HTTPException(status_code=503, detail="AI generation is unavailable until an LLM provider is configured.")
     body: dict[str, Any] = {"model": config.LLM_MODEL, "messages": messages, "temperature": 0.3}
@@ -80,6 +84,39 @@ def call_llm(messages: list[dict[str, str]], *, json_mode: bool = False) -> str:
     return content.strip()
 
 
+def _call_bedrock(messages: list[dict[str, str]], *, json_mode: bool) -> str:
+    try:
+        import boto3
+        from botocore.exceptions import BotoCoreError, ClientError
+    except ImportError as error:
+        raise HTTPException(status_code=503, detail="Bedrock support requires the boto3 package.") from error
+
+    system_messages = [message["content"] for message in messages if message["role"] == "system"]
+    if json_mode:
+        system_messages.append("Return only a valid JSON object, without markdown fences.")
+    conversation = [
+        {"role": message["role"], "content": [{"text": message["content"]}]}
+        for message in messages if message["role"] in {"user", "assistant"}
+    ]
+    try:
+        response = boto3.client("bedrock-runtime", region_name=config.AWS_REGION).converse(
+            modelId=config.LLM_MODEL,
+            messages=conversation,
+            system=[{"text": content} for content in system_messages],
+            inferenceConfig={"temperature": 0.3},
+        )
+    except (BotoCoreError, ClientError) as error:
+        raise HTTPException(status_code=502, detail="The configured Amazon Bedrock model could not complete the request.") from error
+    try:
+        content = response["output"]["message"]["content"]
+        text = "".join(block["text"] for block in content if isinstance(block.get("text"), str))
+    except (KeyError, IndexError, TypeError, AttributeError) as error:
+        raise HTTPException(status_code=502, detail="Amazon Bedrock returned an invalid response.") from error
+    if not text.strip():
+        raise HTTPException(status_code=502, detail="Amazon Bedrock returned an empty response.")
+    return text.strip()
+
+
 def retrieve_chunks(db: Session, user_id: str, document_id: str | None, question: str, limit: int = 5):
     query = select(models.DocumentChunk, models.Document).join(
         models.Document, models.Document.id == models.DocumentChunk.document_id
@@ -89,13 +126,27 @@ def retrieve_chunks(db: Session, user_id: str, document_id: str | None, question
     rows = db.execute(query).all()
     if not rows:
         return []
-    terms = {term for term in re.findall(r"[a-z0-9]{3,}", question.lower())}
+    terms = {term for term in re.findall(r"[^\W\d_]{2,}|[a-zA-Z0-9]{3,}", question.lower(), re.UNICODE)}
     ranked = []
     for chunk, document in rows:
-        content_terms = set(re.findall(r"[a-z0-9]{3,}", chunk.content.lower()))
-        ranked.append((len(terms & content_terms), chunk.ordinal, chunk.content, document.filename))
+        content_terms = set(re.findall(r"[^\W\d_]{2,}|[a-zA-Z0-9]{3,}", chunk.content.lower(), re.UNICODE))
+        overlap = len(terms & content_terms)
+        ranked.append((
+            overlap,
+            chunk.ordinal,
+            chunk.content,
+            document.filename,
+            chunk.page_number,
+            chunk.section,
+        ))
     ranked.sort(key=lambda item: (-item[0], item[1]))
-    return [{"content": content, "filename": filename} for _, _, content, filename in ranked[:limit]]
+    return [{
+        "content": content,
+        "filename": filename,
+        "page_number": page_number,
+        "section": section,
+        "retrieval_type": "lexical",
+    } for _, _, content, filename, page_number, section in ranked[:limit]]
 
 
 def chunk_text(text: str, size: int = 1200, overlap: int = 120) -> list[str]:
@@ -128,17 +179,37 @@ def touch_activity(db: Session, user_id: str, **increments: int) -> models.Daily
     return activity
 
 
+def completed_study_task_today(db: Session, user_id: str, today: date | None = None) -> bool:
+    study_date = today or date.today()
+    start = datetime.combine(study_date, time.min)
+    end = start + timedelta(days=1)
+    return db.scalar(select(models.Task.id).where(
+        models.Task.user_id == user_id,
+        models.Task.completed.is_(True),
+        models.Task.completed_at >= start,
+        models.Task.completed_at < end,
+    )) is not None
+
+
+def award_daily_challenge_xp(db: Session, user_id: str, today: date | None = None) -> int:
+    study_date = today or date.today()
+    if not completed_study_task_today(db, user_id, study_date):
+        return 0
+    challenge_id = f"{study_date.isoformat()}-complete-study-task"
+    return award_xp(db, user_id, f"challenge-complete:{challenge_id}", "daily_challenge", 10)
+
+
 def award_xp(db: Session, user_id: str, event_key: str, reason: str, amount: int) -> int:
     if amount <= 0 or db.scalar(select(models.XPEvent.id).where(
         models.XPEvent.user_id == user_id,
         models.XPEvent.event_key == event_key,
     )):
         return 0
-    db.add(models.XPEvent(user_id=user_id, event_key=event_key, reason=reason, amount=amount))
     try:
-        db.flush()
+        with db.begin_nested():
+            db.add(models.XPEvent(user_id=user_id, event_key=event_key, reason=reason, amount=amount))
+            db.flush()
     except IntegrityError:
-        db.rollback()
         return 0
     unlock_achievements(db, user_id)
     return amount

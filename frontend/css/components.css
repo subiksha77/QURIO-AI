@@ -28,6 +28,14 @@
 .modal-header h2 { margin: 0; font-size: 18px; }
 .modal-body { padding: 20px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.learning-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.learning-tools > label:not(.learning-toggle) { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+.learning-tools select { min-height: 34px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); }
+.learning-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; color: var(--text); font-size: 12px; }
+.read-aloud { min-height: 30px; margin-top: 10px; padding: 4px 9px; font-size: 12px; }
+html.qurio-high-contrast { --bg: #000; --surface: #000; --surface-2: #080808; --surface-3: #111; --border: #fff; --text: #fff; --muted: #f0f0f0; --primary: #ff0; --primary-2: #ff0; --cyan: #0ff; --success: #0f0; --warning: #ff0; --danger: #ff7070; }
+html.qurio-high-contrast :focus-visible { outline: 3px solid #ff0; outline-offset: 3px; }
+html.qurio-low-bandwidth *, html.qurio-low-bandwidth *::before, html.qurio-low-bandwidth *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: 0s !important; }
 .topbar { justify-content: flex-start; gap: 12px; }
 .topbar-actions { margin-left: auto; }
 .sidebar-toggle { display: grid; }
@@ -35,6 +43,7 @@
 .top-search input { width:100%;border:0;outline:0;background:transparent;color:var(--text) }
 .top-stat { height:40px;display:flex;align-items:center;gap:5px;padding:0 9px;border:1px solid var(--border);border-radius:10px;color:var(--warning);background:var(--surface);font-size:12px;font-weight:800 }
 .xp-stat { color:var(--cyan) }
+.presentation-mode-badge { position:fixed;z-index:110;top:12px;right:12px;padding:7px 11px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--primary);font-size:11px;font-weight:800;letter-spacing:.04em;box-shadow:var(--shadow) }
 .profile-menu { position:relative }
 .avatar { border:0 }
 .profile-dropdown { position:absolute;z-index:20;right:0;top:48px;width:210px;padding:8px;border:1px solid var(--border);border-radius:12px;background:var(--surface);box-shadow:var(--shadow);opacity:0;visibility:hidden;transform:translateY(-5px);transition:.18s ease }

@@ -11,6 +11,12 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("notesInitial").innerHTML = QurioApp.empty("notebook-tabs", "No notes generated", "Select a document and generate notes.");
   loadDocuments();
   loadSavedNotes();
+  QurioAPI.getSettings().then(settings => {
+    const language = document.getElementById("notesLanguage");
+    const level = document.getElementById("notesLearnerLevel");
+    if (language && settings.language) language.value = settings.language;
+    if (level && settings.learner_level) level.value = settings.learner_level;
+  }).catch(() => {});
   document.getElementById("generateNotes").addEventListener("click", generate);
   document.getElementById("copyNotes").addEventListener("click", copyNotes);
   document.getElementById("downloadNotes").addEventListener("click", downloadNotes);
@@ -34,7 +40,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const button = document.getElementById("generateNotes");
     button.disabled = true; output.innerHTML = QurioApp.loading("Generating structured notes...");
     try {
-      const result = await QurioAPI.generateNotes({ document_id: select.value });
+      const result = await QurioAPI.generateNotes({
+        document_id: select.value,
+        language: document.getElementById("notesLanguage").value,
+        learner_level: document.getElementById("notesLearnerLevel").value
+      });
       currentNotes = result?.content || result?.notes || (typeof result === "string" ? result : "");
       if (!currentNotes) throw new Error("The backend did not return generated notes.");
       showNotes(currentNotes);

@@ -68,6 +68,8 @@ class DocumentChunk(Base):
     document_id: Mapped[str] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"), index=True, nullable=False)
     ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    page_number: Mapped[int | None] = mapped_column(Integer)
+    section: Mapped[str | None] = mapped_column(String(255))
 
 
 class Conversation(Base):
@@ -135,6 +137,8 @@ class Quiz(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
     document_id: Mapped[str | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"))
     title: Mapped[str] = mapped_column(String(255), nullable=False)
+    topic: Mapped[str] = mapped_column(String(120), default="General", nullable=False)
+    language: Mapped[str] = mapped_column(String(2), default="en", nullable=False)
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime)
     score: Mapped[int | None] = mapped_column(Integer)
     total_questions: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -150,6 +154,8 @@ class QuizQuestion(Base):
     prompt: Mapped[str] = mapped_column(Text, nullable=False)
     options_json: Mapped[str] = mapped_column(Text, nullable=False)
     correct_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    question_type: Mapped[str] = mapped_column(String(20), default="multiple_choice", nullable=False)
+    correct_text: Mapped[str | None] = mapped_column(Text)
     explanation: Mapped[str] = mapped_column(Text, default="", nullable=False)
 
 
@@ -172,6 +178,11 @@ class UserSettings(Base):
     daily_study_target: Mapped[int] = mapped_column(Integer, default=60, nullable=False)
     preferred_duration: Mapped[int] = mapped_column(Integer, default=25, nullable=False)
     difficulty: Mapped[str] = mapped_column(String(20), default="medium", nullable=False)
+    language: Mapped[str] = mapped_column(String(2), default="en", nullable=False)
+    learner_level: Mapped[str] = mapped_column(String(20), default="intermediate", nullable=False)
+    text_size: Mapped[str] = mapped_column(String(5), default="16px", nullable=False)
+    high_contrast: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    low_bandwidth: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     notifications_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     sound_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
@@ -266,3 +277,46 @@ class AgentTask(Base):
         if self.ended_at is None:
             return None
         return max(0, int((self.ended_at - self.started_at).total_seconds() * 1000))
+
+
+class OfflineLesson(Base):
+    __tablename__ = "offline_lessons"
+    __table_args__ = (
+        UniqueConstraint("user_id", "client_id", name="uq_offline_lesson_user_client"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    client_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    language: Mapped[str] = mapped_column(String(2), default="en", nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class TopicPerformance(Base):
+    __tablename__ = "topic_performance"
+    __table_args__ = (UniqueConstraint("user_id", "topic", name="uq_topic_user_topic"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    topic: Mapped[str] = mapped_column(String(120), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    correct_answers: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    total_answers: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class ComprehensionAssessment(Base):
+    __tablename__ = "comprehension_assessments"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    document_id: Mapped[str | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"))
+    topic: Mapped[str] = mapped_column(String(120), nullable=False)
+    stage: Mapped[str] = mapped_column(String(10), nullable=False)
+    quiz_id: Mapped[str] = mapped_column(ForeignKey("quizzes.id", ondelete="CASCADE"), index=True, nullable=False)
+    score: Mapped[int] = mapped_column(Integer, nullable=False)
+    total_questions: Mapped[int] = mapped_column(Integer, nullable=False)
+    percentage: Mapped[float] = mapped_column(Float, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)

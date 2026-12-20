@@ -186,20 +186,32 @@ document.addEventListener("DOMContentLoaded", () => {
         QurioApp.toast(error.message, "error");
       }
     });
-    pause.addEventListener("click", () => {
-      clearInterval(running);
-      running = null;
-      runTimer = null;
-      start.disabled = false;
+    pause.addEventListener("click", async () => {
       pause.disabled = true;
+      try {
+        await QurioAPI.pauseFocusTimer(session.session_id);
+        clearInterval(running);
+        running = null;
+        runTimer = null;
+        start.disabled = false;
+      } catch (error) {
+        pause.disabled = false;
+        QurioApp.toast(error.message, "error");
+      }
     });
-    document.getElementById("focusReset").addEventListener("click", () => {
-      clearInterval(running);
-      running = null;
-      remaining = 25 * 60;
-      time.textContent = "25:00";
-      start.disabled = false;
-      pause.disabled = true;
+    document.getElementById("focusReset").addEventListener("click", async () => {
+      try {
+        await QurioAPI.resetFocusTimer(session.session_id);
+        clearInterval(running);
+        running = null;
+        runTimer = null;
+        remaining = 25 * 60;
+        time.textContent = "25:00";
+        start.disabled = false;
+        pause.disabled = true;
+      } catch (error) {
+        QurioApp.toast(error.message, "error");
+      }
     });
     if (window.lucide) lucide.createIcons();
   }

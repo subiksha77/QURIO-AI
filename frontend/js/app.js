@@ -1,6 +1,38 @@
 window.QurioApp = (() => {
   const icon = (name, size = 18) => `<i data-lucide="${name}" width="${size}" height="${size}"></i>`;
 
+  function getPresentationMode() {
+    return window.QURIO_PRESENTATION_MODE || "standard";
+  }
+
+  function renderPresentationMode() {
+    const mode = getPresentationMode();
+    const label = window.QURIO_PRESENTATION_MODES?.[mode];
+    let badge = document.getElementById("presentationModeBadge");
+    document.documentElement.dataset.presentationMode = mode;
+    if (!label || mode === "standard") {
+      if (badge) badge.remove();
+      return;
+    }
+    if (!badge) {
+      badge = document.createElement("div");
+      badge.id = "presentationModeBadge";
+      badge.className = "presentation-mode-badge";
+      badge.setAttribute("role", "status");
+      document.body.appendChild(badge);
+    }
+    badge.textContent = label;
+  }
+
+  function setPresentationMode(mode) {
+    if (!Object.prototype.hasOwnProperty.call(window.QURIO_PRESENTATION_MODES, mode)) {
+      throw new Error("Choose a supported presentation mode.");
+    }
+    window.QURIO_PRESENTATION_MODE = mode;
+    localStorage.setItem("qurio-presentation-mode", mode);
+    renderPresentationMode();
+  }
+
   function renderShell(activePage) {
     const nav = [
       ["dashboard", "layout-dashboard", "Dashboard"],
@@ -159,6 +191,14 @@ window.QurioApp = (() => {
   }
 
   function init(activePage) {
+    if (!document.querySelector(".skip-link")) {
+      document.body.insertAdjacentHTML("afterbegin",
+        '<a class="skip-link" href="#main-content">Skip to main content</a>');
+    }
+    const main = document.querySelector("main");
+    if (main && !main.id) main.id = "main-content";
+    renderPresentationMode();
+    applyAccessibilityPreferences();
     if (activePage) renderShell(activePage);
     if (window.lucide) lucide.createIcons();
     checkBackend();
@@ -167,7 +207,7 @@ window.QurioApp = (() => {
         .then(settings => setTheme(settings.theme))
         .catch(error => {
           if (activePage && error.status === 401) window.location.href = "login.html";
-          else if (error.status !== 401) toast(error.message, "error");
+          else if (error.status !== 401 && navigator.onLine) toast(error.message, "error");
         });
     }
     QurioAPI.getAuthenticatedUser()
@@ -187,11 +227,11 @@ window.QurioApp = (() => {
       })
       .catch(error => {
         if (activePage && error.status === 401) window.location.href = "login.html";
-        else if (error.status !== 401) toast(error.message, "error");
+        else if (error.status !== 401 && navigator.onLine) toast(error.message, "error");
       });
     refreshProgress().catch(error => {
       if (activePage && error.status === 401) window.location.href = "login.html";
-      else if (error.status !== 401) toast(error.message, "error");
+      else if (error.status !== 401 && navigator.onLine) toast(error.message, "error");
     });
   }
 
@@ -213,5 +253,33 @@ window.QurioApp = (() => {
     if (window.lucide) lucide.createIcons();
   }
 
-  return { init, refreshProgress, setTheme, toast, escapeHtml, loading, empty, errorState, icon };
+  function applyAccessibilityPreferences() {
+    const textSize = localStorage.getItem("qurio-text-size");
+    document.documentElement.style.fontSize = ["16px", "18px", "20px"].includes(textSize) ? textSize : "";
+    document.documentElement.classList.toggle("qurio-high-contrast", localStorage.getItem("qurio-high-contrast") === "true");
+    document.documentElement.classList.toggle("qurio-low-bandwidth", localStorage.getItem("qurio-low-bandwidth") === "true");
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    renderPresentationMode();
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./service-worker.js")
+        .catch(error => console.error("Offline app shell registration failed.", error));
+    }
+  });
+
+  return {
+    init,
+    refreshProgress,
+    setTheme,
+    setPresentationMode,
+    getPresentationMode,
+    applyAccessibilityPreferences,
+    toast,
+    escapeHtml,
+    loading,
+    empty,
+    errorState,
+    icon
+  };
 })();

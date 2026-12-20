@@ -11,13 +11,15 @@ document.addEventListener("DOMContentLoaded", () => {
   show();
 
   QurioAPI.getDailyMotivation().then(data => {
-    if (data.quote && data.reflection) currentQuote = [data.quote, data.reflection];
+    if (data.quote) currentQuote = [data.quote, data.explanation || data.reflection || currentQuote[1]];
     show();
-    document.getElementById("motivationChallenge").textContent = data.challenge || "Complete one study task today.";
-    const completed = Boolean(data.challenge_completed);
+    const challenge = data.challenge;
+    const challengeText = typeof challenge === "object" ? challenge.description : data.challenge;
+    document.getElementById("motivationChallenge").textContent = challengeText || "Complete one study task today.";
+    const completed = Boolean(typeof challenge === "object" ? challenge.completed : data.challenge_completed);
     document.getElementById("motivationChallengeStatus").textContent = completed
       ? "Completed today."
-      : "Complete a study task in your planner to finish today’s challenge.";
+      : "Complete one study task in your planner to finish today’s challenge and earn XP.";
     const button = document.getElementById("completeMotivationChallenge");
     button.textContent = completed ? "Completed" : "Open planner";
     button.disabled = completed;
