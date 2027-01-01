@@ -9,8 +9,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const textSize = document.getElementById("textSizeSelect");
   const contrast = document.getElementById("contrastToggle");
   const bandwidth = document.getElementById("bandwidthToggle");
+  const primarySubject = document.getElementById("primarySubject");
+  const learningGoal = document.getElementById("learningGoal");
   const presentationMode = document.getElementById("presentationMode");
-  const controls = [theme, goal, notifications, sound, language, learnerLevel, textSize, contrast, bandwidth];
+  const controls = [theme, goal, notifications, sound, language, learnerLevel, textSize, contrast, bandwidth, primarySubject, learningGoal];
   const profileForm = document.getElementById("profileForm");
   const profileName = document.getElementById("profileName");
   const profileEmail = document.getElementById("profileEmail");
@@ -32,6 +34,8 @@ document.addEventListener("DOMContentLoaded", () => {
     textSize.value = value.text_size || "16px";
     contrast.value = value.high_contrast ? "enabled" : "disabled";
     bandwidth.value = value.low_bandwidth ? "enabled" : "disabled";
+    primarySubject.value = value.primary_subject || "General";
+    learningGoal.value = value.learning_goal || "Build a consistent study habit";
     localStorage.setItem("qurio-response-language", language.value);
     localStorage.setItem("qurio-learner-level", learnerLevel.value);
     localStorage.setItem("qurio-text-size", textSize.value);
@@ -111,6 +115,15 @@ document.addEventListener("DOMContentLoaded", () => {
   textSize.addEventListener("change", () => saveSettings({ text_size: textSize.value }));
   contrast.addEventListener("change", () => saveSettings({ high_contrast: contrast.value === "enabled" }));
   bandwidth.addEventListener("change", () => saveSettings({ low_bandwidth: bandwidth.value === "enabled" }));
+  primarySubject.addEventListener("change", () => saveSettings({ primary_subject: primarySubject.value }));
+  learningGoal.addEventListener("change", () => {
+    if (learningGoal.value.trim().length < 1) {
+      learningGoal.value = settings?.learning_goal || "Build a consistent study habit";
+      QurioApp.toast("Learning goal cannot be blank", "error");
+      return;
+    }
+    saveSettings({ learning_goal: learningGoal.value.trim() });
+  });
   presentationMode.addEventListener("change", () => {
     try {
       QurioApp.setPresentationMode(presentationMode.value);
@@ -130,6 +143,32 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       await QurioAPI.health();
       QurioApp.toast("Backend connection successful", "success");
+    } catch (error) {
+      QurioApp.toast(error.message, "error");
+    }
+  });
+
+  document.getElementById("exportAccount").addEventListener("click", async () => {
+    try {
+      const blob = await QurioAPI.exportAccount();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "qurio-account-export.json";
+      link.click();
+      URL.revokeObjectURL(url);
+      QurioApp.toast("Account export downloaded", "success");
+    } catch (error) {
+      QurioApp.toast(error.message, "error");
+    }
+  });
+
+  document.getElementById("deleteAccount").addEventListener("click", async () => {
+    if (!window.confirm("Permanently delete this account and all associated learning data? This cannot be undone.")) return;
+    try {
+      await QurioAPI.deleteAccount();
+      localStorage.clear();
+      window.location.href = "register.html";
     } catch (error) {
       QurioApp.toast(error.message, "error");
     }

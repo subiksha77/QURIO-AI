@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Personalize your learning — QURIO AI</title>
+  <link rel="stylesheet" href="css/style.css?v=theme-light-2">
+  <link rel="stylesheet" href="css/components.css?v=theme-light-2">
+  <link rel="stylesheet" href="css/auth.css?v=theme-light-2">
+  <style>
+    .onboarding-panel{max-width:760px;width:min(760px,calc(100% - 32px));margin:32px auto}
+    .onboarding-card{padding:28px}.step-progress{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:20px 0 28px}.step-progress span{height:5px;border-radius:999px;background:var(--surface-3)}.step-progress span.active{background:linear-gradient(90deg,var(--primary),var(--cyan))}
+    .choice-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.choice{min-height:92px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2);color:var(--text);text-align:left}.choice.active{border-color:var(--primary);background:rgba(139,124,246,.12);box-shadow:0 10px 24px rgba(139,124,246,.12)}.choice strong{display:block;margin-bottom:5px}.choice small{color:var(--muted)}.onboarding-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
+    @media(max-width:640px){.choice-grid{grid-template-columns:1fr}.onboarding-card{padding:20px}.onboarding-panel{margin:18px auto}}
+  </style>
+</head>
+<body class="auth-page">
+  <main class="onboarding-panel">
+    <article class="card onboarding-card">
+      <span class="eyebrow">Welcome to QURIO AI</span>
+      <h1 id="onboardingTitle">Shape your learning experience</h1>
+      <p id="onboardingDescription" style="color:var(--muted)">Choose a few preferences so QURIO can personalize your workspace.</p>
+      <div class="step-progress" id="stepProgress" aria-label="Onboarding progress"></div>
+      <section id="onboardingStep"></section>
+      <div class="onboarding-actions">
+        <button class="btn btn-secondary" id="onboardingBack" type="button" disabled>Back</button>
+        <button class="btn btn-primary" id="onboardingNext" type="button">Continue</button>
+      </div>
+    </article>
+  </main>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/onboarding.js"></script>
+</body>
+</html>

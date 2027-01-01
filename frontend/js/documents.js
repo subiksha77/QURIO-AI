@@ -41,14 +41,27 @@ document.addEventListener("DOMContentLoaded", () => {
   function render() {
     const term = search.value.trim().toLowerCase();
     const filtered = documents.filter(d => (d.filename || d.name || "").toLowerCase().includes(term));
-    if (!filtered.length) { list.innerHTML = QurioApp.empty(documents.length ? "search-x" : "files", documents.length ? "No matching documents" : "No documents yet", documents.length ? "Try another search term." : "Upload a PDF, DOCX or TXT file to get started."); return; }
+    if (!filtered.length) { list.className = "card-body"; list.innerHTML = QurioApp.empty(documents.length ? "search-x" : "files", documents.length ? "No matching documents" : "No documents yet", documents.length ? "Try another search term." : "Upload a PDF, DOCX or TXT file to get started."); return; }
+    list.className = "card-body document-grid";
     list.innerHTML = filtered.map(d => {
       const id = d.id;
       const name = d.filename || d.name || "Untitled document";
       const format = d.file_type || d.format || name.split(".").pop().toUpperCase();
       const date = d.created_at || d.uploaded_at;
       const status = d.status || d.processing_status || "uploaded";
-      return `<div class="list-row"><span class="file-icon">${QurioApp.icon("file-text")}</span><div class="row-main"><strong>${QurioApp.escapeHtml(name)}</strong><small>${QurioApp.escapeHtml(format)} · ${date ? new Date(date).toLocaleDateString() : "Upload date unavailable"}</small></div><span class="badge ${status === "failed" ? "badge-danger" : status === "processing" ? "badge-warning" : "badge-success"}">${QurioApp.escapeHtml(status)}</span><button class="icon-button" data-preview="${QurioApp.escapeHtml(id)}" aria-label="Preview ${QurioApp.escapeHtml(name)}">${QurioApp.icon("eye")}</button><button class="icon-button" data-download="${QurioApp.escapeHtml(id)}" aria-label="Download ${QurioApp.escapeHtml(name)}">${QurioApp.icon("download")}</button><button class="icon-button" data-delete="${QurioApp.escapeHtml(id)}" aria-label="Delete ${QurioApp.escapeHtml(name)}">${QurioApp.icon("trash-2")}</button></div>`;
+      return `<article class="document-card">
+        <div class="document-card-head">
+          <span class="file-icon">${QurioApp.icon("file-text")}</span>
+          <span class="badge ${status === "failed" ? "badge-danger" : status === "processing" ? "badge-warning" : "badge-success"}">${QurioApp.escapeHtml(status)}</span>
+        </div>
+        <div class="document-card-name" title="${QurioApp.escapeHtml(name)}">${QurioApp.escapeHtml(name)}</div>
+        <div class="document-card-meta">${QurioApp.escapeHtml(format)} · ${date ? new Date(date).toLocaleDateString() : "Upload date unavailable"}</div>
+        <div class="document-card-actions">
+          <button class="icon-button" data-preview="${QurioApp.escapeHtml(id)}" aria-label="Preview ${QurioApp.escapeHtml(name)}">${QurioApp.icon("eye")}</button>
+          <button class="icon-button" data-download="${QurioApp.escapeHtml(id)}" aria-label="Download ${QurioApp.escapeHtml(name)}">${QurioApp.icon("download")}</button>
+          <button class="icon-button" data-delete="${QurioApp.escapeHtml(id)}" aria-label="Delete ${QurioApp.escapeHtml(name)}">${QurioApp.icon("trash-2")}</button>
+        </div>
+      </article>`;
     }).join("");
     if (window.lucide) lucide.createIcons();
 

@@ -4,6 +4,7 @@ from datetime import timedelta
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError, VerificationError
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -22,6 +23,7 @@ from ..security import (
     rotate_session,
     sha256,
 )
+from ..storage import StorageUnavailable, delete_document as delete_stored_document
 
 router = APIRouter(prefix="/api/auth", tags=["authentication"])
 password_hasher = PasswordHasher()
@@ -32,6 +34,7 @@ def public_user(user: models.User) -> dict:
         "id": user.id,
         "name": user.name,
         "email": user.email,
+        "role": user.role,
         "created_at": user.created_at.isoformat(),
     }
 
@@ -111,6 +114,71 @@ def update_profile(
     db.commit()
     db.refresh(user)
     return public_user(user)
+
+
+@router.get("/export")
+def export_account(request: Request, db: Session = Depends(get_db)):
+    user = require_user(request, db)
+    documents = db.scalars(select(models.Document).where(models.Document.user_id == user.id)).all()
+    notes = db.scalars(select(models.Note).where(models.Note.user_id == user.id)).all()
+    tasks = db.scalars(select(models.Task).where(models.Task.user_id == user.id)).all()
+    quizzes = db.scalars(select(models.Quiz).where(models.Quiz.user_id == user.id)).all()
+    settings = db.get(models.UserSettings, user.id)
+    payload = {
+        "exported_at": utcnow().isoformat(),
+        "profile": public_user(user),
+        "settings": {
+            "theme": settings.theme,
+            "daily_study_target": settings.daily_study_target,
+            "language": settings.language,
+            "learner_level": settings.learner_level,
+        } if settings else None,
+        "documents": [{
+            "id": document.id,
+            "filename": document.filename,
+            "file_type": document.file_type,
+            "extracted_text": document.extracted_text,
+            "created_at": document.created_at.isoformat(),
+        } for document in documents],
+        "notes": [{
+            "id": note.id,
+            "title": note.title,
+            "content": note.content,
+            "created_at": note.created_at.isoformat(),
+        } for note in notes],
+        "tasks": [{
+            "id": task.id,
+            "title": task.title,
+            "description": task.description,
+            "due_date": task.due_date.isoformat() if task.due_date else None,
+            "completed": task.completed,
+        } for task in tasks],
+        "quizzes": [{
+            "id": quiz.id,
+            "title": quiz.title,
+            "topic": quiz.topic,
+            "submitted": quiz.submitted_at is not None,
+            "score": quiz.score,
+            "total_questions": quiz.total_questions,
+        } for quiz in quizzes],
+    }
+    response = JSONResponse(payload)
+    response.headers["Content-Disposition"] = 'attachment; filename="qurio-account-export.json"'
+    return response
+
+
+@router.delete("/account")
+def delete_account(request: Request, response: Response, db: Session = Depends(get_db)):
+    user = require_user(request, db)
+    for document in db.scalars(select(models.Document).where(models.Document.user_id == user.id)).all():
+        try:
+            delete_stored_document(document.storage_path, user.id)
+        except (OSError, StorageUnavailable):
+            pass
+    clear_session(db, request, response)
+    db.delete(user)
+    db.commit()
+    return {"message": "Account and associated learning data deleted"}
 
 
 @router.post("/forgot-password")

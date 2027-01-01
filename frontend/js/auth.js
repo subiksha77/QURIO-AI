@@ -67,7 +67,12 @@ document.addEventListener("DOMContentLoaded", () => {
         await QurioAPI.login({ email: email.value.trim(), password: password.value });
         if (document.getElementById("rememberMe").checked) localStorage.setItem("qurio-remembered-email", email.value.trim());
         else localStorage.removeItem("qurio-remembered-email");
-        window.location.href = "dashboard.html";
+        try {
+          const settings = await QurioAPI.getSettings();
+          window.location.href = settings.onboarding_completed ? "dashboard.html" : "onboarding.html";
+        } catch (_error) {
+          window.location.href = "dashboard.html";
+        }
       } catch (error) {
         showAlert("loginAlert", error.message, "error");
       } finally {
@@ -134,6 +139,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const result = await QurioAPI.register({ name: name.value.trim(), email: email.value.trim(), password: password.value });
         const card = document.getElementById("registerCard");
         const message = result?.message || "Your account was created successfully.";
+        localStorage.setItem("qurio-onboarding-pending", "true");
         card.innerHTML = `<div class="auth-success"><span class="success-icon"><i data-lucide="circle-check" width="34" height="34"></i></span><h2>Account created</h2><p>${QurioApp.escapeHtml(message)}</p><a class="btn btn-primary auth-submit" style="margin-top:18px" href="login.html">Continue to sign in</a></div>`;
         if (window.lucide) lucide.createIcons();
       } catch (error) {

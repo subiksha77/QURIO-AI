@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" role="img" aria-label="QURIO AI mark">
   <circle cx="27" cy="28" r="17" fill="none" stroke="#fff" stroke-width="4"/>
   <path d="M37.5 39.5 44 46" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
-  <path d="M17 25c4.1-1.6 7.7-.8 10.7 2.2 3-3 6.6-3.8 10.7-2.2v9.7c-4.1-1.6-7.7-.8-10.7 2.2-3-3-6.6-3.8-10.7-2.2z" fill="none" stroke="#bcefff" stroke-linejoin="round" stroke-width="1.8"/>
-  <path d="M27.7 27.3v9.9" fill="none" stroke="#bcefff" stroke-width="1.6"/>
-  <path d="m43 8 1.8 4.2L49 14l-4.2 1.8L43 20l-1.8-4.2L37 14l4.2-1.8z" fill="#bcefff"/>
+  <path d="M17 25c4.1-1.6 7.7-.8 10.7 2.2 3-3 6.6-3.8 10.7-2.2v9.7c-4.1-1.6-7.7-.8-10.7 2.2-3-3-6.6-3.8-10.7-2.2z" fill="none" stroke="#38BDF8" stroke-linejoin="round" stroke-width="1.8"/>
+  <path d="M27.7 27.3v9.9" fill="none" stroke="#38BDF8" stroke-width="1.6"/>
+  <path d="m43 8 1.8 4.2L49 14l-4.2 1.8L43 20l-1.8-4.2L37 14l4.2-1.8z" fill="#38BDF8"/>
 </svg>

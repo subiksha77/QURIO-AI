@@ -2,6 +2,7 @@ import json
 import re
 import urllib.error
 import urllib.request
+from collections import Counter
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
@@ -118,6 +119,17 @@ def _call_bedrock(messages: list[dict[str, str]], *, json_mode: bool) -> str:
 
 
 def retrieve_chunks(db: Session, user_id: str, document_id: str | None, question: str, limit: int = 5):
+    """
+    Keyword-overlap lexical retrieval.
+
+    Ownership is enforced: only chunks belonging to the requesting user's
+    documents are returned.  If document_id is set, retrieval is restricted to
+    that single document.
+
+    Deduplication: overlapping chunks (chunks whose normalised content is a
+    subset of a higher-ranked neighbour) are skipped so the context window is
+    not filled with near-duplicate text.
+    """
     query = select(models.DocumentChunk, models.Document).join(
         models.Document, models.Document.id == models.DocumentChunk.document_id
     ).where(models.Document.user_id == user_id)
@@ -126,10 +138,17 @@ def retrieve_chunks(db: Session, user_id: str, document_id: str | None, question
     rows = db.execute(query).all()
     if not rows:
         return []
-    terms = {term for term in re.findall(r"[^\W\d_]{2,}|[a-zA-Z0-9]{3,}", question.lower(), re.UNICODE)}
+
+    terms = {
+        term
+        for term in re.findall(r"[^\W\d_]{2,}|[a-zA-Z0-9]{3,}", question.lower(), re.UNICODE)
+    }
+
     ranked = []
     for chunk, document in rows:
-        content_terms = set(re.findall(r"[^\W\d_]{2,}|[a-zA-Z0-9]{3,}", chunk.content.lower(), re.UNICODE))
+        content_terms = set(
+            re.findall(r"[^\W\d_]{2,}|[a-zA-Z0-9]{3,}", chunk.content.lower(), re.UNICODE)
+        )
         overlap = len(terms & content_terms)
         ranked.append((
             overlap,
@@ -139,14 +158,193 @@ def retrieve_chunks(db: Session, user_id: str, document_id: str | None, question
             chunk.page_number,
             chunk.section,
         ))
+
     ranked.sort(key=lambda item: (-item[0], item[1]))
-    return [{
-        "content": content,
-        "filename": filename,
-        "page_number": page_number,
-        "section": section,
-        "retrieval_type": "lexical",
-    } for _, _, content, filename, page_number, section in ranked[:limit]]
+
+    # Deduplicate: skip a chunk if its normalised content is substantially
+    # covered by an already-selected higher-ranked chunk.
+    selected: list[dict] = []
+    seen_content: list[str] = []
+    for overlap_score, _, content, filename, page_number, section in ranked:
+        if len(selected) >= limit:
+            break
+        normalised = re.sub(r"\s+", " ", content.lower()).strip()
+        # Skip if 80% of this chunk's terms appear in an already-selected chunk
+        duplicate = False
+        for seen in seen_content:
+            common = len(set(normalised.split()) & set(seen.split()))
+            if common / max(len(set(normalised.split())), 1) >= 0.80:
+                duplicate = True
+                break
+        if not duplicate:
+            selected.append({
+                "content": content,
+                "filename": filename,
+                "page_number": page_number,
+                "section": section,
+                "retrieval_type": "lexical",
+            })
+            seen_content.append(normalised)
+
+    return selected
+
+
+_STOPWORDS = {
+    "about", "after", "also", "and", "are", "because", "been", "before", "being",
+    "but", "can", "could", "does", "from", "have", "how", "into", "its", "may",
+    "more", "most", "not", "only", "than", "that", "the", "their", "then", "there",
+    "these", "they", "this", "those", "through", "under", "using", "was", "were",
+    "what", "when", "where", "which", "while", "with", "would",
+}
+
+
+def _sentences(text: str) -> list[str]:
+    clean = re.sub(r"\s+", " ", text).strip()
+    pieces = re.split(r"(?<=[.!?])\s+|\n+", clean)
+    return [piece.strip(" \t-•") for piece in pieces if len(piece.strip(" \t-•")) >= 20]
+
+
+def _key_terms(text: str, limit: int = 12) -> list[str]:
+    words = re.findall(r"[A-Za-z][A-Za-z0-9'-]{3,}", text)
+    counts = Counter(word.lower() for word in words if word.lower() not in _STOPWORDS)
+    by_frequency = sorted(counts, key=lambda word: (-counts[word], word))
+    return by_frequency[:limit]
+
+
+def local_document_summary(text: str, *, language: str = "en", learner_level: str = "intermediate") -> str:
+    sentences = _sentences(text)
+    if not sentences:
+        sentences = [text.strip()]
+    terms = _key_terms(text, 10)
+    selected = sentences[:5]
+    if learner_level == "beginner":
+        intro = "This document is explained below in simple terms."
+    elif learner_level == "advanced":
+        intro = "The following analysis identifies the document's central claims and supporting ideas."
+    else:
+        intro = "Here is a clear summary of the document."
+    headings = {
+        "en": ("Document summary", "Key terms", "Main source statements"),
+        "ta": ("ஆவணச் சுருக்கம்", "முக்கிய சொற்கள்", "முக்கிய ஆதார விவரங்கள்"),
+        "hi": ("दस्तावेज़ सारांश", "मुख्य शब्द", "मुख्य स्रोत विवरण"),
+    }[language]
+    term_line = ", ".join(terms) if terms else "Not enough repeated terms were found."
+    lines = [
+        f"## {headings[0]}",
+        intro,
+        f"**{headings[1]}:** {term_line}",
+        f"### {headings[2]}",
+    ]
+    lines.extend(f"- {sentence}" for sentence in selected)
+    return "\n".join(lines)
+
+
+def local_chat_answer(
+    text: str,
+    question: str,
+    *,
+    language: str = "en",
+    learner_level: str = "intermediate",
+    weak_topics: list[str] | None = None,
+) -> str:
+    clean_question = question.lower().strip()
+    sentences = _sentences(text)
+    if not sentences:
+        if not text.strip():
+            return "No document is selected. Ask a study question or upload a document so I can ground the answer in source text."
+        sentences = [text.strip()]
+
+    if any(word in clean_question for word in ("summar", "key idea", "main point", "overview")):
+        return local_document_summary(text, language=language, learner_level=learner_level)
+
+    question_terms = set(re.findall(r"[A-Za-z][A-Za-z0-9'-]{3,}", clean_question))
+    question_terms -= _STOPWORDS
+
+    def relevance(sentence: str) -> int:
+        sentence_terms = set(re.findall(r"[A-Za-z][A-Za-z0-9'-]{3,}", sentence.lower()))
+        return len(question_terms & sentence_terms)
+
+    ranked = sorted(sentences, key=relevance, reverse=True)
+    matches = [sentence for sentence in ranked if relevance(sentence) > 0][:4]
+    if not matches:
+        matches = ranked[:3]
+
+    prefixes = {
+        "en": "Based only on the selected document:",
+        "ta": "தேர்ந்தெடுக்கப்பட்ட ஆவணத்தின் அடிப்படையில்:",
+        "hi": "केवल चयनित दस्तावेज़ के आधार पर:",
+    }
+    label = prefixes[language]
+    if learner_level == "beginner":
+        guidance = "In simple terms, "
+    elif learner_level == "advanced":
+        guidance = "The evidence indicates "
+    else:
+        guidance = "The document indicates "
+    weak_line = ""
+    if weak_topics:
+        weak_line = "\n\nRevision focus: " + ", ".join(weak_topics)
+    return f"{label}\n\n{guidance}" + " ".join(matches) + weak_line
+
+
+def local_structured_notes(text: str, *, language: str = "en", learner_level: str = "intermediate") -> str:
+    summary = local_document_summary(text, language=language, learner_level=learner_level)
+    terms = _key_terms(text, 10)
+    sentences = _sentences(text)
+    if learner_level == "beginner":
+        detail = "Read each key concept slowly and explain it in your own words."
+    elif learner_level == "advanced":
+        detail = "Study the relationships, mechanisms, exceptions, and limitations described below."
+    else:
+        detail = "Connect each key concept to one supporting statement from the source."
+    sections = {
+        "en": ["Summary", "Key Concepts", "Definitions", "Main Points", "Formulas and Equations",
+               "Examples", "Revision Notes"],
+        "ta": ["சுருக்கம்", "முக்கிய கருத்துகள்", "வரையறைகள்", "முக்கிய குறிப்புகள்", "சூத்திரங்கள் மற்றும் சமன்பாடுகள்",
+               "எடுத்துக்காட்டுகள்", "திருத்தக்கூடிய குறிப்புகள்"],
+        "hi": ["सारांश", "मुख्य अवधारणाएँ", "परिभाषाएँ", "मुख्य बिंदु",
+               "सूत्र और समीकरण", "उदाहरण", "पुनरावृत्ति नोट्स"],
+    }[language]
+    return "\n\n".join([
+        f"# {sections[0]}",
+        summary,
+        f"# {sections[1]}",
+        "\n".join(f"- {term}" for term in terms[:8]) or "- No clear key concepts found.",
+        f"# {sections[2]}",
+        "\n".join(f"- **{term}:** Defined and discussed in the source." for term in terms[:5]) or "- None",
+        f"# {sections[3]}",
+        "\n".join(f"- {sentence}" for sentence in sentences[:8]) or "- None",
+        f"# {sections[4]}",
+        "- None",
+        f"# {sections[5]}",
+        "\n".join(f"- {sentence}" for sentence in sentences[:3]) or "- None",
+        f"# {sections[6]}",
+        detail,
+    ])
+
+
+def local_quiz_items(text: str, question_count: int, *, topic: str = "General") -> list[dict]:
+    sentences = _sentences(text)
+    terms = _key_terms(text, max(question_count * 2, 12))
+    items: list[dict] = []
+    for index in range(question_count):
+        sentence = sentences[index % len(sentences)] if sentences else f"The document discusses {topic}."
+        key = terms[index % len(terms)] if terms else topic
+        options = [
+            sentence,
+            f"The document does not support a claim about {key}.",
+            f"The source states that {key} is unrelated to the main topic.",
+            f"{key.capitalize()} is described as false by the source.",
+        ]
+        correct_index = 0
+        items.append({
+            "question": f"According to the source, which statement is supported?",
+            "question_type": "multiple_choice",
+            "options": options,
+            "correct_index": correct_index,
+            "explanation": f"Source evidence: {sentence}",
+        })
+    return items
 
 
 def chunk_text(text: str, size: int = 1200, overlap: int = 120) -> list[str]:

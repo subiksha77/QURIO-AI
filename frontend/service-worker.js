@@ -1,4 +1,4 @@
-const CACHE_NAME = "qurio-app-shell-v3";
+const CACHE_NAME = "qurio-app-shell-v9";
 const APP_SHELL = [
   "./index.html",
   "./login.html",
@@ -16,6 +16,21 @@ const APP_SHELL = [
   "./progress.html",
   "./security.html",
   "./settings.html",
+  "./onboarding.html",
+  "./learning.html",
+  "./flashcards.html",
+  "./mindmaps.html",
+  "./exams.html",
+  "./coding.html",
+  "./career.html",
+  "./rooms.html",
+  "./community.html",
+  "./twin.html",
+  "./classrooms.html",
+  "./admin.html",
+  "./privacy.html",
+  "./terms.html",
+  "./manifest.webmanifest",
   "./css/style.css",
   "./css/responsive.css",
   "./css/dashboard.css",
@@ -38,10 +53,25 @@ const APP_SHELL = [
   "./js/planner.js",
   "./js/security.js",
   "./js/settings.js"
+  ,"./js/onboarding.js",
+  "./js/learning.js",
+  "./js/flashcards.js",
+  "./js/mindmaps.js",
+  "./js/exams.js",
+  "./js/coding.js",
+  "./js/career.js",
+  "./js/rooms.js",
+  "./js/community.js",
+  "./js/twin.js",
+  "./js/classrooms.js",
+  "./js/admin.js"
 ];
 
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
+  const shellRequests = APP_SHELL.map(path =>
+    new Request(new URL(path, self.location.href), { cache: "reload" })
+  );
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(shellRequests)));
   self.skipWaiting();
 });
 
@@ -64,7 +94,7 @@ self.addEventListener("fetch", event => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     try {
-      const response = await fetch(request);
+      const response = await fetch(request, { cache: "reload" });
       if (response.ok) await cache.put(request, response.clone());
       return response;
     } catch {

@@ -18,13 +18,21 @@ document.addEventListener("DOMContentLoaded", () => {
     QurioAPI.listNotes(),
     QurioAPI.listTasks(),
     QurioAPI.getTraces(),
-    QurioAPI.getDashboard()
-  ]).then(([documentsResult, notesResult, tasksResult, tracesResult, dashboardResult]) => {
+    QurioAPI.getDashboard(),
+    QurioAPI.getSettings()
+  ]).then(([documentsResult, notesResult, tasksResult, tracesResult, dashboardResult, settingsResult]) => {
     const documents = documentsResult.status === "fulfilled" ? documentsResult.value : [];
     const notes = notesResult.status === "fulfilled" ? notesResult.value : [];
     const tasks = tasksResult.status === "fulfilled" ? tasksResult.value : [];
     const traces = tracesResult.status === "fulfilled" ? tracesResult.value : [];
     const dashboard = dashboardResult.status === "fulfilled" ? dashboardResult.value : null;
+    const settings = settingsResult.status === "fulfilled" ? settingsResult.value : null;
+    if (settings) {
+      const companionText = document.getElementById("aiCompanionText");
+      companionText.textContent = settings.primary_subject && settings.primary_subject !== "General"
+        ? `Continue ${settings.primary_subject.toLowerCase()} learning: ${settings.learning_goal || "Build stronger understanding."}`
+        : settings.learning_goal || "Upload a lesson or ask a question grounded in your learning history.";
+    }
 
     document.getElementById("docCount").textContent = documentsResult.status === "fulfilled" ? documents.length : "—";
     document.getElementById("noteCount").textContent = notesResult.status === "fulfilled" ? notes.length : "—";

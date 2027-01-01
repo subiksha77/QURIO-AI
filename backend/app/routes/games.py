@@ -18,7 +18,10 @@ router = APIRouter(prefix="/api/games", tags=["games"])
 
 @router.get("", dependencies=[Depends(current_user)])
 def list_games():
-    return {"games": ["quick", "scramble", "number", "memory", "focus"]}
+    return {"games": [
+        "quick", "scramble", "number", "memory", "focus",
+        "sequence", "category", "sorting",
+    ]}
 
 
 @router.post("/sessions", status_code=201)
@@ -61,6 +64,41 @@ def create_game_session(payload: GameSessionCreate, user: models.User = Depends(
             answers.append(answer)
         challenge["answers"] = answers
         public["problems"] = problems
+    elif payload.game_type == "sequence":
+        sequences = [
+            ([2, 4, 6, 8], 10, "Add 2"),
+            ([3, 6, 12, 24], 48, "Double the previous term"),
+            ([1, 4, 9, 16], 25, "Square numbers"),
+            ([5, 10, 20, 40], 80, "Double the previous term"),
+        ]
+        selected = rng.sample(sequences, 4)
+        challenge["answers"] = [answer for _, answer, _ in selected]
+        public["sequences"] = [
+            {"terms": terms, "hint": hint}
+            for terms, _, hint in selected
+        ]
+    elif payload.game_type == "category":
+        sets = [
+            ("Animals", ["lion", "chair", "eagle", "whale", "table"], [0, 2, 3]),
+            ("Metals", ["gold", "plastic", "silver", "wood", "iron"], [0, 2, 4]),
+            ("Planets", ["Mars", "Moon", "Venus", "Earth", "Cloud"], [0, 2, 3]),
+        ]
+        name, items, answers = rng.choice(sets)
+        challenge["answers"] = [answers]
+        public["category"] = {"name": name, "items": items}
+    elif payload.game_type == "sorting":
+        values = rng.sample(
+            [
+                ("Sunrise", ["dawn", "morning", "noon", "night"], ["dawn", "morning", "noon", "night"]),
+                ("Small to large", ["1", "3", "7", "9"], ["1", "3", "7", "9"]),
+                ("Number size", ["12", "5", "30", "18"], ["5", "12", "18", "30"]),
+            ],
+            1,
+        )[0]
+        title, shuffled, answer = values
+        rng.shuffle(shuffled)
+        challenge["answers"] = [answer]
+        public["sorting"] = {"title": title, "items": shuffled}
     elif payload.game_type == "memory":
         deck = list("ABCDEFGH") * 2
         rng.shuffle(deck)
@@ -269,14 +307,44 @@ def complete_game_session(
         if game_type == "scramble":
             normalized = [str(answer).strip().lower() for answer in answers]
             correct = [str(answer).lower() for answer in correct_answers]
+        elif game_type == "sorting":
+            normalized = [
+                sorted([str(item).strip().lower() for item in answer])
+                if isinstance(answer, list) else []
+                for answer in answers
+            ]
+            correct = [
+                sorted([str(item).lower() for item in answer])
+                for answer in correct_answers
+            ]
+        elif game_type == "category":
+            try:
+                normalized = [
+                    sorted(int(index) for index in answer)
+                    if isinstance(answer, list) else []
+                    for answer in answers
+                ]
+                correct = [
+                    sorted(int(index) for index in answer)
+                    for answer in correct_answers
+                ]
+            except (TypeError, ValueError) as error:
+                raise HTTPException(status_code=422, detail="Category answers must contain numeric item indexes.") from error
         else:
             try:
                 normalized = [int(answer) for answer in answers]
+                correct = correct_answers
             except (TypeError, ValueError) as error:
                 raise HTTPException(status_code=422, detail="Answers must be numeric.") from error
-            correct = correct_answers
         score = sum(answer == expected for answer, expected in zip(normalized, correct))
-        reward = score * {"quick": 5, "scramble": 3, "number": 2}[game_type]
+        reward = score * {
+            "quick": 5,
+            "scramble": 3,
+            "number": 2,
+            "sequence": 4,
+            "category": 5,
+            "sorting": 4,
+        }[game_type]
     game_session.score = score
     game_session.submitted_at = models.utcnow()
     awarded = award_xp(db, user.id, f"game-completed:{game_session.id}", f"game_{game_type}", reward) if reward else 0

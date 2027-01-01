@@ -2,7 +2,8 @@
 
 QURIO AI is a student study workspace with a browser-based frontend and a FastAPI backend. It supports accounts, private documents and notes, study tasks, AI-assisted study workflows, server-graded quizzes and games, progress, and account security.
 
-Core features include PDF, DOCX and TXT uploads; document-grounded chat, analysis, notes and quiz generation (with an optional AI provider); persistent tasks and account progress; CSRF-protected sessions and per-user data isolation; and five browser games whose scores and XP are checked by the backend.
+Core features include PDF, DOCX and TXT uploads; document-grounded chat, analysis, notes and quiz generation (with an optional AI provider); persistent tasks and account progress; CSRF-protected sessions and per-user data isolation; and eight server-verified browser games.
+The 2.0 workspace also includes learning paths, flashcards, mind maps, exam and coding preparation, career roadmaps, study rooms, community questions, and a learning twin.
 
 On the assistant page, learners can explicitly save generated responses for offline reading. The service worker caches only the static application shell; saved lesson text is stored in browser IndexedDB and can be synchronized to the signed-in account. Local lesson content is unencrypted and should only be saved on a device the learner controls. Private documents, API data, and chat history are not cached for offline use.
 

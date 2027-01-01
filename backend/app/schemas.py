@@ -8,6 +8,110 @@ class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class LearningPathCreate(StrictModel):
+    title: str = Field(min_length=1, max_length=255)
+    subject: str = Field(default="General", min_length=1, max_length=80)
+    goal: str = Field(default="", max_length=255)
+    document_id: str | None = None
+
+
+class LearningMilestoneUpdate(StrictModel):
+    completed: bool
+
+
+class FlashcardDeckCreate(StrictModel):
+    title: str = Field(min_length=1, max_length=255)
+    subject: str = Field(default="General", min_length=1, max_length=80)
+    document_id: str | None = None
+
+
+class FlashcardCreate(StrictModel):
+    front: str = Field(min_length=1, max_length=2000)
+    back: str = Field(min_length=1, max_length=4000)
+
+
+class FlashcardReview(StrictModel):
+    rating: Literal["again", "hard", "good", "easy"]
+
+
+class MindMapCreate(StrictModel):
+    title: str = Field(min_length=1, max_length=255)
+    document_id: str | None = None
+
+
+class ExamPlanCreate(StrictModel):
+    title: str = Field(min_length=1, max_length=255)
+    subject: str = Field(default="General", min_length=1, max_length=120)
+    exam_date: date | None = None
+    document_id: str | None = None
+
+
+class ExamChapterUpdate(StrictModel):
+    completed: bool
+    practice_score: int = Field(default=0, ge=0, le=100)
+
+
+class CodingAttemptCreate(StrictModel):
+    language: Literal["python", "java", "c", "cpp", "javascript"] = "python"
+    title: str = Field(min_length=1, max_length=255)
+    prompt: str = Field(min_length=1, max_length=5000)
+    code: str = Field(min_length=1, max_length=30000)
+
+
+class CareerProfileCreate(StrictModel):
+    target_role: str = Field(min_length=2, max_length=255)
+    interests: list[str] = Field(default_factory=list, max_length=20)
+    skills: list[str] = Field(default_factory=list, max_length=50)
+
+
+class StudyRoomCreate(StrictModel):
+    name: str = Field(min_length=1, max_length=255)
+    topic: str = Field(default="", max_length=255)
+    goal: str = Field(default="", max_length=255)
+    timer_seconds: int = Field(default=25 * 60, ge=60, le=2 * 60 * 60)
+
+
+class StudyRoomJoin(StrictModel):
+    invite_code: str = Field(min_length=4, max_length=16)
+
+
+class StudyRoomMessageCreate(StrictModel):
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class CommunityQuestionCreate(StrictModel):
+    subject: str = Field(min_length=1, max_length=120)
+    title: str = Field(min_length=1, max_length=255)
+    content: str = Field(min_length=1, max_length=5000)
+
+
+class LearningTwinFeedbackCreate(StrictModel):
+    recommendation_type: Literal["strength", "weakness", "revision", "learning_style"] = "revision"
+    recommendation_value: str = Field(min_length=1, max_length=255)
+    corrected: bool
+    note: str = Field(default="", max_length=2000)
+
+
+class ClassroomCreate(StrictModel):
+    name: str = Field(min_length=1, max_length=255)
+    subject: str = Field(default="General", min_length=1, max_length=120)
+    description: str = Field(default="", max_length=5000)
+
+
+class ClassroomEnrollmentCreate(StrictModel):
+    email: str = Field(min_length=3, max_length=320)
+
+
+class ClassroomAssignmentCreate(StrictModel):
+    title: str = Field(min_length=1, max_length=255)
+    description: str = Field(default="", max_length=5000)
+    due_date: date | None = None
+
+
+class RoleUpdate(StrictModel):
+    role: Literal["student", "teacher", "admin"]
+
+
 class RegisterRequest(StrictModel):
     name: str = Field(min_length=2, max_length=120)
     email: str = Field(min_length=3, max_length=320)
@@ -92,11 +196,21 @@ class ChatRequest(StrictModel):
     history: list[ChatMessage] = Field(default_factory=list, max_length=20)
     language: Literal["en", "ta", "hi"] = "en"
     learner_level: Literal["beginner", "intermediate", "advanced"] = "intermediate"
+    tutor_mode: Literal[
+        "personal_tutor", "teacher", "socratic", "examples",
+        "simplifier", "compare", "exam"
+    ] = "personal_tutor"
 
     @field_validator("message")
     @classmethod
     def strip_message(cls, value: str) -> str:
         return value.strip()
+
+
+class ExplainBackRequest(StrictModel):
+    document_id: str | None = None
+    prompt: str = Field(min_length=1, max_length=300)
+    explanation: str = Field(min_length=1, max_length=12000)
 
 
 class OfflineLessonItem(StrictModel):
@@ -151,6 +265,7 @@ class QuizGenerateRequest(StrictModel):
     difficulty: Literal["easy", "medium", "hard"] = "medium"
     topic: str = Field(default="General", min_length=1, max_length=120)
     language: Literal["en", "ta", "hi"] = "en"
+    learner_level: Literal["beginner", "intermediate", "advanced"] = "intermediate"
 
 
 class NoteGenerateRequest(StrictModel):
@@ -184,7 +299,10 @@ class QuizSubmitRequest(StrictModel):
 
 
 class GameSessionCreate(StrictModel):
-    game_type: Literal["memory", "quick", "scramble", "focus", "number"]
+    game_type: Literal[
+        "memory", "quick", "scramble", "focus", "number",
+        "sequence", "category", "sorting",
+    ]
 
 
 class SettingsUpdate(StrictModel):
@@ -200,6 +318,9 @@ class SettingsUpdate(StrictModel):
     low_bandwidth: bool | None = None
     notifications_enabled: bool | None = None
     sound_enabled: bool | None = None
+    primary_subject: str | None = Field(default=None, min_length=1, max_length=80)
+    learning_goal: str | None = Field(default=None, min_length=1, max_length=255)
+    onboarding_completed: bool | None = None
 
     @model_validator(mode="after")
     def ensure_fields(self):

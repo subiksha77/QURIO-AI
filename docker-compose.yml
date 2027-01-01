@@ -1,0 +1,27 @@
+services:
+  qurio-api:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - backend/.env
+    environment:
+      DATABASE_URL: sqlite:///./data/qurio.db
+      UPLOAD_DIR: /app/backend/uploads
+    volumes:
+      - qurio-data:/app/data
+      - qurio-uploads:/app/backend/uploads
+    restart: unless-stopped
+
+  qurio-web:
+    image: nginx:1.27-alpine
+    ports:
+      - "5500:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    restart: unless-stopped
+
+volumes:
+  qurio-data:
+  qurio-uploads:

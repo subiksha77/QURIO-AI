@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AI Learning Twin — QURIO AI</title>
+  <link rel="stylesheet" href="css/style.css?v=theme-light-2"><link rel="stylesheet" href="css/components.css?v=theme-light-2"><link rel="stylesheet" href="css/responsive.css?v=theme-light-2">
+  <style>
+    .twin-layout{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}.twin-hero{position:relative;overflow:hidden;padding:24px;background:linear-gradient(145deg,rgba(139,124,246,.18),var(--surface) 65%)}.twin-orb{width:76px;height:76px;border-radius:24px;display:grid;place-items:center;float:right;margin-left:12px;background:linear-gradient(135deg,var(--primary),var(--cyan));color:white;box-shadow:0 16px 36px rgba(139,124,246,.28)}.twin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.twin-stat{padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}.twin-stat strong{display:block;margin-top:6px;font-family:Manrope,sans-serif}.risk-row,.bridge-row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--border)}.risk-row:last-child,.bridge-row:last-child{border-bottom:0}.recommendation{padding:14px;margin-bottom:10px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}@media(max-width:820px){.twin-layout{grid-template-columns:1fr}.twin-grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <main class="main">
+    <header class="page-header"><div><span class="eyebrow">Learning intelligence</span><h1>AI Learning Twin</h1><p>A transparent profile built from your measured learning activity.</p></div></header>
+    <section class="twin-layout">
+      <article class="card twin-hero">
+        <div class="twin-orb"><i data-lucide="brain" width="34" height="34"></i></div>
+        <span class="eyebrow">Study DNA</span>
+        <h2 id="twinHeadline">Building your learning profile</h2>
+        <p id="twinSummary" style="color:var(--muted)">Complete quizzes and study activities to generate evidence-based recommendations.</p>
+        <div class="twin-grid" id="twinStats"></div>
+      </article>
+      <aside class="card"><div class="card-header"><h2>What to do next</h2></div><div class="card-body" id="twinRecommendations"></div></aside>
+    </section>
+    <section class="grid grid-2" style="margin-top:18px">
+      <article class="card"><div class="card-header"><h2>Revision radar</h2><span class="badge badge-warning">Forgetting risk</span></div><div class="card-body" id="revisionRadar"></div></article>
+      <article class="card"><div class="card-header"><h2>Concept bridges</h2><span class="badge badge-info">Connections</span></div><div class="card-body" id="conceptBridges"></div></article>
+    </section>
+    <section class="grid grid-2" style="margin-top:18px">
+      <article class="card"><div class="card-header"><h2>Strengths and growth areas</h2></div><div class="card-body" id="twinTopics"></div></article>
+      <article class="card"><div class="card-header"><h2>Correct this assessment</h2></div><div class="card-body"><form id="twinFeedbackForm"><div class="field"><label for="feedbackType">Recommendation type</label><select id="feedbackType"><option value="strength">Strength</option><option value="weakness">Weakness</option><option value="revision">Revision need</option><option value="learning_style">Learning style</option></select></div><div class="field" style="margin-top:10px"><label for="feedbackValue">Assessment</label><input id="feedbackValue" maxlength="255" required></div><div class="field" style="margin-top:10px"><label for="feedbackNote">Correction or note</label><textarea id="feedbackNote" maxlength="2000"></textarea></div><label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input id="feedbackCorrected" type="checkbox"> This assessment is incorrect</label><button class="btn btn-primary" type="submit" style="margin-top:12px;width:100%">Save correction</button></form></div></article>
+    </section>
+  </main>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/api.js?v=stage6"></script>
+  <script src="js/app.js?v=stage6"></script>
+  <script src="js/twin.js?v=stage6"></script>
+</body>
+</html>

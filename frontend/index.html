@@ -2,20 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#4F7DF3">
+  <link rel="manifest" href="manifest.webmanifest">
   <title>QURIO AI — Ask. Explore. Master.</title>
-  <link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/responsive.css">
+  <link rel="stylesheet" href="css/style.css?v=theme-light-2"><link rel="stylesheet" href="css/responsive.css?v=theme-light-2">
   <style>
-    body { background: radial-gradient(circle at 78% 12%,rgba(139,124,246,.12),transparent 25%),var(--bg); }
+    body { background: radial-gradient(circle at 78% 12%,rgba(79,125,243,.12),transparent 25%),var(--bg); }
     .landing-nav { height:76px;max-width:1180px;margin:auto;padding:0 24px;display:flex;align-items:center;justify-content:space-between }
     .landing-nav .brand { padding:0 }.landing-links{display:flex;align-items:center;gap:28px;color:var(--muted);font-weight:600}.landing-links a:hover{color:var(--text)}
     .landing-hero { max-width:1180px;margin:auto;min-height:620px;padding:90px 24px 70px;display:grid;grid-template-columns:1.1fr .9fr;align-items:center;gap:60px }
     .hero-copy h1{font-family:Manrope,sans-serif;font-size:clamp(48px,7vw,82px);line-height:.98;letter-spacing:-4px;margin:18px 0 24px}
-    .gradient-text{background:linear-gradient(135deg,#fff 10%,#a99cff 55%,#55c7fa);-webkit-background-clip:text;color:transparent}
+    .gradient-text{background:linear-gradient(135deg,#fff 10%,#93C5FD 55%,#38BDF8);-webkit-background-clip:text;color:transparent}
+    .light-theme .gradient-text{background:linear-gradient(135deg,#6D5BE8,#3D63D8 75%,#3983E8);-webkit-background-clip:text;color:transparent}
     .hero-copy p{max-width:600px;color:var(--muted);font-size:19px;line-height:1.7}
     .hero-actions{display:flex;gap:12px;margin-top:34px}.hero-actions .btn{min-height:50px;padding:0 22px}
     .hero-orbit{position:relative;aspect-ratio:1;max-width:480px;margin:auto}.orbit-ring{position:absolute;inset:8%;border:1px solid rgba(139,124,246,.18);border-radius:50%}.orbit-ring.two{inset:21%}
-    .ai-core{position:absolute;inset:31%;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#9b8cff,#557cf9);box-shadow:0 0 70px rgba(139,124,246,.45);color:white}
+    .ai-core{position:absolute;inset:31%;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#38BDF8,#4F7DF3);box-shadow:0 0 70px rgba(79,125,243,.45);color:white}
+    .light-theme .ai-core{background:linear-gradient(145deg,#806BF0,#3D63D8);box-shadow:0 0 70px rgba(109,91,232,.28)}
     .floating-card{position:absolute;width:190px;padding:14px;border:1px solid var(--border);border-radius:14px;background:rgba(16,21,34,.88);backdrop-filter:blur(12px);box-shadow:var(--shadow)}
+    .light-theme .floating-card{background:rgba(255,255,255,.92)}
     .floating-card.one{top:8%;right:-2%}.floating-card.two{bottom:14%;left:-5%}.floating-card small{color:var(--muted)}.floating-card strong{display:block;margin-top:6px}
     .landing-section{max-width:1180px;margin:auto;padding:85px 24px}.section-heading{text-align:center;max-width:650px;margin:0 auto 42px}.section-heading h2{font-family:Manrope,sans-serif;font-size:38px;margin:10px 0}.section-heading p{color:var(--muted);line-height:1.7}
     .feature-card{padding:26px}.feature-card i{color:var(--primary)}.feature-card h3{margin:18px 0 8px}.feature-card p{color:var(--muted);line-height:1.7}

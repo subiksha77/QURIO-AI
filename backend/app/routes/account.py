@@ -1,5 +1,6 @@
 import hashlib
-from datetime import date, timedelta
+import json
+from datetime import date, datetime, timedelta
 import hmac
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -11,6 +12,7 @@ from ..database import get_db
 from ..dependencies import current_user
 from ..schemas import (
     ComprehensionAssessmentRequest,
+    LearningTwinFeedbackCreate,
     MotivationCheckInRequest,
     OfflineLessonSyncRequest,
     SettingsUpdate,
@@ -120,6 +122,9 @@ def settings_response(user: models.User, settings: models.UserSettings) -> dict:
         "low_bandwidth": settings.low_bandwidth,
         "notifications_enabled": settings.notifications_enabled,
         "sound_enabled": settings.sound_enabled,
+        "primary_subject": settings.primary_subject,
+        "learning_goal": settings.learning_goal,
+        "onboarding_completed": settings.onboarding_completed,
     }
 
 
@@ -290,21 +295,253 @@ def topic_progress(user: models.User = Depends(current_user), db: Session = Depe
             if performance.total_answers
             else 0
         )
+        # Three-tier mastery classification:
+        # - mastered:       ≥ 80 % accuracy AND at least 2 attempts
+        # - developing:     ≥ 70 % OR fewer than 2 attempts (insufficient data)
+        # - needs_revision: < 70 % accuracy AND at least 2 attempts
+        if performance.total_answers == 0 or performance.attempts < 1:
+            status = "developing"
+            recommendation = f"Take a quiz on {performance.topic} to begin tracking your progress."
+        elif accuracy >= 80 and performance.attempts >= 2:
+            status = "mastered"
+            recommendation = f"Great work on {performance.topic}! Take advanced practice to maintain mastery."
+        elif accuracy >= 70:
+            status = "developing"
+            recommendation = f"Keep practicing {performance.topic} to build confidence."
+        else:
+            status = "needs_revision"
+            recommendation = (
+                f"Revise {performance.topic}: your accuracy is {accuracy}%. "
+                "Re-read the relevant document section and retry a focused quiz."
+            )
         topics.append({
             "topic": performance.topic,
             "attempts": performance.attempts,
             "correct_answers": performance.correct_answers,
             "total_answers": performance.total_answers,
             "accuracy": accuracy,
-            "status": "needs_revision" if performance.total_answers and accuracy < 70 else "developing",
-            "recommendation": (
-                f"Revise {performance.topic} and retry a focused quiz."
-                if performance.total_answers and accuracy < 70
-                else f"Continue practicing {performance.topic}."
-            ),
+            "status": status,
+            "recommendation": recommendation,
         })
     weak_topics = [item for item in topics if item["status"] == "needs_revision"]
-    return {"topics": topics, "weak_topics": weak_topics}
+    mastered_topics = [item for item in topics if item["status"] == "mastered"]
+    return {
+        "topics": topics,
+        "weak_topics": weak_topics,
+        "mastered_topics": mastered_topics,
+    }
+
+
+@router.get("/api/progress/gaps")
+def learning_gaps(user: models.User = Depends(current_user), db: Session = Depends(get_db)):
+    """
+    Learning-gap identification endpoint.
+
+    Returns weak topics (accuracy < 70 %, at least 1 attempt), ordered by
+    ascending accuracy so the most urgent gaps appear first.  Each gap includes
+    an actionable next-step recommendation.
+    """
+    performances = db.scalars(
+        select(models.TopicPerformance)
+        .where(
+            models.TopicPerformance.user_id == user.id,
+            models.TopicPerformance.total_answers > 0,
+        )
+    ).all()
+
+    gaps = []
+    for performance in performances:
+        accuracy = round(performance.correct_answers / performance.total_answers * 100)
+        if accuracy < 70:
+            gaps.append({
+                "topic": performance.topic,
+                "accuracy": accuracy,
+                "attempts": performance.attempts,
+                "correct_answers": performance.correct_answers,
+                "total_answers": performance.total_answers,
+                "recommendation": (
+                    f"Your accuracy on '{performance.topic}' is {accuracy}%. "
+                    "Re-read the relevant document section, then take another quiz on this topic."
+                ),
+                "next_steps": [
+                    f"Search your documents for content about '{performance.topic}'.",
+                    "Generate a new quiz at easy difficulty to rebuild confidence.",
+                    "Review the AI assistant's explanation for missed questions.",
+                ],
+            })
+
+    gaps.sort(key=lambda item: item["accuracy"])
+    return {
+        "gaps": gaps,
+        "gap_count": len(gaps),
+        "has_gaps": bool(gaps),
+        "message": (
+            f"You have {len(gaps)} topic{'s' if len(gaps) != 1 else ''} that need revision."
+            if gaps
+            else "No learning gaps detected. Keep practising to maintain your progress."
+        ),
+    }
+
+
+@router.get("/api/twin")
+def learning_twin(user: models.User = Depends(current_user), db: Session = Depends(get_db)):
+    settings = get_or_create_settings(db, user.id)
+    topic_rows = db.scalars(
+        select(models.TopicPerformance)
+        .where(models.TopicPerformance.user_id == user.id)
+        .order_by(models.TopicPerformance.updated_at.desc())
+    ).all()
+    topic_profile = []
+    strengths = []
+    weaknesses = []
+    revision = []
+    now = models.utcnow()
+    for performance in topic_rows:
+        accuracy = (
+            round(performance.correct_answers / performance.total_answers * 100)
+            if performance.total_answers else 0
+        )
+        if performance.attempts >= 2 and accuracy >= 80:
+            status = "strength"
+            strengths.append(performance.topic)
+        elif performance.total_answers and accuracy < 70:
+            status = "weakness"
+            weaknesses.append(performance.topic)
+        else:
+            status = "developing"
+        age_days = max(0, (now - performance.updated_at).days)
+        forgetting_risk = min(
+            100,
+            round(
+                (100 - accuracy) * 0.55
+                + min(age_days, 30) * 1.2
+                + max(0, 2 - performance.attempts) * 15
+            ),
+        )
+        if forgetting_risk >= 45:
+            revision.append({
+                "topic": performance.topic,
+                "risk": forgetting_risk,
+                "reason": (
+                    f"{age_days} days since the latest recorded attempt"
+                    if age_days
+                    else "The topic has limited measured practice"
+                ),
+            })
+        topic_profile.append({
+            "topic": performance.topic,
+            "accuracy": accuracy,
+            "attempts": performance.attempts,
+            "status": status,
+            "forgetting_risk": forgetting_risk,
+        })
+
+    current_streak, longest_streak = user_streak(db, user.id)
+    activity = db.scalars(select(models.DailyActivity).where(
+        models.DailyActivity.user_id == user.id
+    ).order_by(models.DailyActivity.activity_date.desc()).limit(7)).all()
+    average_minutes = round(
+        sum(row.minutes_studied for row in activity) / len(activity)
+        if activity else 0
+    )
+    consistency = min(100, round(
+        (sum(row.minutes_studied > 0 for row in activity) / 7) * 70
+        + min(current_streak, 7) / 7 * 30
+    ))
+    mistakes = db.scalars(select(models.LearningMistake).where(
+        models.LearningMistake.user_id == user.id
+    ).order_by(models.LearningMistake.created_at.desc()).limit(10)).all()
+    misconceptions = [{
+        "prompt": mistake.prompt,
+        "score": mistake.score,
+        "missing_terms": json.loads(mistake.missing_terms_json),
+    } for mistake in mistakes]
+
+    revision.sort(key=lambda item: item["risk"], reverse=True)
+    recommendations = []
+    if weaknesses:
+        recommendations.append({
+            "type": "revision",
+            "title": f"Prioritize {weaknesses[0]}",
+            "reason": f"{weaknesses[0]} has the clearest measured weakness.",
+        })
+    if revision:
+        recommendations.append({
+            "type": "revision",
+            "title": f"Review {revision[0]['topic']} soon",
+            "reason": revision[0]["reason"],
+        })
+    if average_minutes < settings.daily_study_target:
+        recommendations.append({
+            "type": "learning_style",
+            "title": "Use shorter focused sessions",
+            "reason": f"Recent average study time is {average_minutes} minutes versus a {settings.daily_study_target}-minute goal.",
+        })
+    if not recommendations:
+        recommendations.append({
+            "type": "revision",
+            "title": "Maintain your learning momentum",
+            "reason": "No critical weak topic or high forgetting risk is measured yet.",
+        })
+
+    dna = {
+        "learner_level": settings.learner_level,
+        "preferred_language": settings.language,
+        "primary_subject": settings.primary_subject,
+        "learning_goal": settings.learning_goal,
+        "consistency_score": consistency,
+        "average_daily_minutes": average_minutes,
+        "current_streak": current_streak,
+        "longest_streak": longest_streak,
+    }
+    bridges = [
+        {
+            "from": topic["topic"],
+            "to": weaknesses[0] if weaknesses else "Core revision",
+            "reason": (
+                f"Connect {topic['topic']} with the learner's measured revision need."
+                if weaknesses else "Use this topic as a bridge to broader concept recall."
+            ),
+        }
+        for topic in topic_profile[:3]
+    ]
+    return {
+        "dna": dna,
+        "strengths": strengths,
+        "weaknesses": weaknesses,
+        "topics": topic_profile,
+        "revision_radar": revision,
+        "misconceptions": misconceptions,
+        "recommendations": recommendations,
+        "concept_bridges": bridges,
+    }
+
+
+@router.post("/api/twin/feedback", status_code=201)
+def record_learning_twin_feedback(
+    payload: LearningTwinFeedbackCreate,
+    user: models.User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    feedback = models.LearningTwinFeedback(
+        user_id=user.id,
+        recommendation_type=payload.recommendation_type,
+        recommendation_value=payload.recommendation_value,
+        corrected=payload.corrected,
+        note=payload.note.strip(),
+    )
+    db.add(feedback)
+    db.commit()
+    db.refresh(feedback)
+    return {
+        "feedback": {
+            "id": feedback.id,
+            "recommendation_type": feedback.recommendation_type,
+            "recommendation_value": feedback.recommendation_value,
+            "corrected": feedback.corrected,
+            "note": feedback.note,
+        }
+    }
 
 
 @router.post("/api/learning/assessments", status_code=201)
@@ -379,13 +616,16 @@ def list_comprehension_assessments(user: models.User = Depends(current_user), db
         by_topic.setdefault(row["topic"], {})[row["stage"]] = row
     for topic, stages in by_topic.items():
         if "pre" in stages and "post" in stages:
+            improvement = round(stages["post"]["percentage"] - stages["pre"]["percentage"], 2)
             paired.append({
                 "topic": topic,
                 "pre_percentage": stages["pre"]["percentage"],
                 "post_percentage": stages["post"]["percentage"],
-                "improvement_percentage_points": round(
-                    stages["post"]["percentage"] - stages["pre"]["percentage"], 2
-                ),
+                "improvement_percentage_points": improvement,
+                "document_id": stages["pre"]["document_id"] or stages["post"]["document_id"],
+                "pre_quiz_id": stages["pre"]["quiz_id"],
+                "post_quiz_id": stages["post"]["quiz_id"],
+                "improved": improvement > 0,
             })
     return {"assessments": rows, "paired_improvements": paired}
 

@@ -37,6 +37,8 @@ const API_ENDPOINTS = {
   dashboard: "/api/dashboard",
   progress: "/api/progress",
   progressOverview: "/api/progress/overview",
+  progressTopics: "/api/progress/topics",
+  progressGaps: "/api/progress/gaps",
   motivation: "/api/motivation/daily",
   gameSessions: "/api/games/sessions",
   authRegister: "/api/auth/register",

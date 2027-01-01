@@ -58,8 +58,18 @@ async def upload_document(
         document.storage_path = store_document(storage_path, user.id, document.id)
         if document.storage_path.startswith("s3://"):
             storage_path.unlink(missing_ok=True)
-        for ordinal, content in enumerate(chunks):
-            db.add(models.DocumentChunk(document_id=document.id, ordinal=ordinal, content=content))
+        for ordinal, chunk_meta in enumerate(chunks):
+            if isinstance(chunk_meta, dict):
+                db.add(models.DocumentChunk(
+                    document_id=document.id,
+                    ordinal=ordinal,
+                    content=chunk_meta["content"],
+                    page_number=chunk_meta.get("page_number"),
+                    section=chunk_meta.get("section"),
+                ))
+            else:
+                # Backward-compatible plain string chunks
+                db.add(models.DocumentChunk(document_id=document.id, ordinal=ordinal, content=chunk_meta))
         touch_activity(db, user.id, documents_processed=1)
         if detect_suspicious_instructions(text):
             record_security_event(

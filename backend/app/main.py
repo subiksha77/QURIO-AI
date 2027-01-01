@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from . import models
 from .config import FRONTEND_ORIGINS, UPLOAD_DIR
 from .database import Base, SessionLocal, engine
-from .routes import account, agents, auth, documents, games, notes, planner, quizzes
+from .routes import account, agents, auth, documents, games, learning, notes, planner, quizzes, stage4, stage5, platform
 from .security import verify_csrf_request
 
 app = FastAPI(title="QURIO AI API", version="1.0.0")
@@ -48,12 +48,18 @@ def _ensure_sqlite_ghci_columns():
     if not str(engine.url).startswith("sqlite"):
         return
     migrations = {
+        "users": {
+            "role": "VARCHAR(20) NOT NULL DEFAULT 'student'",
+        },
         "user_settings": {
             "language": "VARCHAR(2) NOT NULL DEFAULT 'en'",
             "learner_level": "VARCHAR(20) NOT NULL DEFAULT 'intermediate'",
             "text_size": "VARCHAR(5) NOT NULL DEFAULT '16px'",
             "high_contrast": "BOOLEAN NOT NULL DEFAULT 0",
             "low_bandwidth": "BOOLEAN NOT NULL DEFAULT 0",
+            "primary_subject": "VARCHAR(80) NOT NULL DEFAULT 'General'",
+            "learning_goal": "VARCHAR(255) NOT NULL DEFAULT 'Build a consistent study habit'",
+            "onboarding_completed": "BOOLEAN NOT NULL DEFAULT 0",
         },
         "quizzes": {
             "topic": "VARCHAR(120) NOT NULL DEFAULT 'General'",
@@ -66,6 +72,14 @@ def _ensure_sqlite_ghci_columns():
         "quiz_questions": {
             "question_type": "VARCHAR(20) NOT NULL DEFAULT 'multiple_choice'",
             "correct_text": "TEXT",
+        },
+        "topic_performance": {
+            "attempts": "INTEGER NOT NULL DEFAULT 0",
+            "correct_answers": "INTEGER NOT NULL DEFAULT 0",
+            "total_answers": "INTEGER NOT NULL DEFAULT 0",
+        },
+        "comprehension_assessments": {
+            "document_id": "VARCHAR(36) REFERENCES documents(id) ON DELETE SET NULL",
         },
     }
     with engine.begin() as connection:
@@ -91,3 +105,7 @@ app.include_router(planner.router)
 app.include_router(quizzes.router)
 app.include_router(games.router)
 app.include_router(account.router)
+app.include_router(learning.router)
+app.include_router(stage4.router)
+app.include_router(stage5.router)
+app.include_router(platform.router)

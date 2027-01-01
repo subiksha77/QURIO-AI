@@ -4,11 +4,268 @@ from pathlib import Path
 
 import pytest
 import pymupdf
+from sqlalchemy import select
 
 from backend.app import database, models
 from backend.app.models import utcnow
 from backend.app.security import sha256
 from conftest import csrf_headers, signed_in_client
+
+
+def test_account_export_and_delete_controls(client):
+    headers = signed_in_client(client, "release-data@example.com")
+    exported = client.get("/api/auth/export", headers=headers)
+    assert exported.status_code == 200
+    assert "qurio-account-export.json" in exported.headers["content-disposition"]
+    assert exported.json()["profile"]["email"] == "release-data@example.com"
+    deleted = client.delete("/api/auth/account", headers=headers)
+    assert deleted.status_code == 200
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_platform_roles_classrooms_and_admin(client):
+    headers = signed_in_client(client, "platform-student@example.com")
+    status = client.get("/api/platform/status", headers=headers)
+    assert status.status_code == 200
+    assert status.json()["role"] == "student"
+    assert client.post("/api/classrooms", json={
+        "name": "Unauthorized classroom",
+        "subject": "Science",
+    }, headers=headers).status_code == 403
+    assert client.get("/api/admin/summary", headers=headers).status_code == 403
+
+    with database.SessionLocal() as db:
+        teacher = db.scalar(select(models.User).where(
+            models.User.email == "platform-student@example.com"
+        ))
+        teacher.role = "teacher"
+        db.commit()
+
+    teacher_status = client.get("/api/platform/status", headers=headers)
+    assert teacher_status.status_code == 200
+    classroom = client.post("/api/classrooms", json={
+        "name": "Science 101",
+        "subject": "Science",
+        "description": "Foundational science",
+    }, headers=headers)
+    assert classroom.status_code == 201
+    classroom_id = classroom.json()["classroom"]["id"]
+    assignment = client.post(
+        f"/api/classrooms/{classroom_id}/assignments",
+        json={"title": "Read chapter 1", "description": "Complete the review"},
+        headers=headers,
+    )
+    assert assignment.status_code == 201
+    assert len(assignment.json()["classroom"]["assignments"]) == 1
+
+
+def test_stage_six_learning_twin(client):
+    headers = signed_in_client(client, "stage-six@example.com")
+    twin = client.get("/api/twin", headers=headers)
+    assert twin.status_code == 200
+    profile = twin.json()
+    assert "dna" in profile
+    assert "strengths" in profile
+    assert "weaknesses" in profile
+    assert "revision_radar" in profile
+    assert "concept_bridges" in profile
+    assert isinstance(profile["recommendations"], list)
+
+    feedback = client.post("/api/twin/feedback", json={
+        "recommendation_type": "revision",
+        "recommendation_value": "Review photosynthesis",
+        "corrected": True,
+        "note": "Photosynthesis is a strength for me.",
+    }, headers=headers)
+    assert feedback.status_code == 201
+    assert feedback.json()["feedback"]["corrected"] is True
+
+
+def test_stage_five_study_rooms_and_community(client):
+    owner_headers = signed_in_client(client, "room-owner@example.com")
+    room = client.post("/api/study-rooms", json={
+        "name": "Physics Sprint",
+        "topic": "Mechanics",
+        "goal": "Review Newton's laws",
+        "timer_seconds": 1500,
+    }, headers=owner_headers)
+    assert room.status_code == 201
+    room_data = room.json()["room"]
+    assert room_data["members"][0]["role"] == "owner"
+
+    message = client.post(
+        f"/api/study-rooms/{room_data['id']}/messages",
+        json={"content": "Let's solve the first problem."},
+        headers=owner_headers,
+    )
+    assert message.status_code == 201
+
+    member = client.__class__(client.app)
+    with member:
+        member_headers = signed_in_client(member, "room-member@example.com")
+        joined = member.post("/api/study-rooms/join", json={
+            "invite_code": room_data["invite_code"],
+        }, headers=member_headers)
+        assert joined.status_code == 200
+        assert len(joined.json()["room"]["members"]) == 2
+        assert member.post(
+            f"/api/study-rooms/{room_data['id']}/messages",
+            json={"content": "Ready to start."},
+            headers=member_headers,
+        ).status_code == 201
+
+    question = client.post("/api/community/questions", json={
+        "subject": "Mathematics",
+        "title": "Derivative question",
+        "content": "How should I apply the product rule?",
+    }, headers=owner_headers)
+    assert question.status_code == 201
+    question_id = question.json()["question"]["id"]
+    assert client.post(
+        f"/api/community/questions/{question_id}/report",
+        headers=owner_headers,
+    ).status_code == 200
+    assert client.post(
+        f"/api/study-rooms/{room_data['id']}/end",
+        headers=owner_headers,
+    ).status_code == 200
+
+
+def test_stage_four_exam_coding_career(client):
+    headers = signed_in_client(client, "stage-four@example.com")
+    exam = client.post("/api/exams", json={
+        "title": "Physics Final",
+        "subject": "Physics",
+        "exam_date": "2027-06-15",
+    }, headers=headers)
+    assert exam.status_code == 201
+    exam_data = exam.json()["exam"]
+    assert len(exam_data["chapters"]) == 5
+    chapter = exam_data["chapters"][0]
+    updated = client.put(
+        f"/api/exams/{exam_data['id']}/chapters/{chapter['id']}",
+        json={"completed": True, "practice_score": 85},
+        headers=headers,
+    )
+    assert updated.status_code == 200
+    assert updated.json()["exam"]["readiness"] > 0
+
+    challenges = client.get("/api/coding/challenges")
+    assert challenges.status_code == 200
+    assert len(challenges.json()["challenges"]) >= 3
+    attempt = client.post("/api/coding/attempts", json={
+        "language": "python",
+        "title": "Sum an array",
+        "prompt": "Return the sum.",
+        "code": "def sum_numbers(numbers):\n    return sum(numbers)",
+    }, headers=headers)
+    assert attempt.status_code == 201
+    assert attempt.json()["attempt"]["score"] > 0
+
+    career = client.put("/api/career/profile", json={
+        "target_role": "Software Developer",
+        "interests": ["AI", "Problem solving"],
+        "skills": ["Python", "Git"],
+    }, headers=headers)
+    assert career.status_code == 200
+    assert len(career.json()["profile"]["roadmap"]) == 4
+
+
+def test_stage_three_agent_modes_catalog_and_explain_back(client):
+    headers = signed_in_client(client, "stage-three@example.com")
+    catalog = client.get("/api/agents/catalog", headers=headers)
+    assert catalog.status_code == 200
+    assert any(agent["id"] == "socratic" for agent in catalog.json()["agents"])
+
+    upload = client.post("/api/documents/upload", files={
+        "file": (
+            "photosynthesis.txt",
+            b"Photosynthesis uses chlorophyll to convert light energy into chemical energy.",
+            "text/plain",
+        ),
+    }, headers=headers)
+    assert upload.status_code == 201
+    document_id = upload.json()["document"]["id"]
+
+    chat = client.post("/api/agent/chat", json={
+        "message": "Explain photosynthesis",
+        "document_id": document_id,
+        "tutor_mode": "socratic",
+    }, headers=headers)
+    assert chat.status_code == 200
+    assert chat.json()["conversation_id"]
+
+    evaluation = client.post("/api/agent/explain-back", json={
+        "document_id": document_id,
+        "prompt": "Photosynthesis",
+        "explanation": "chlorophyll",
+    }, headers=headers)
+    assert evaluation.status_code == 200
+    assert 0 <= evaluation.json()["score"] <= 100
+    mistakes = client.get("/api/agent/mistakes", headers=headers)
+    assert mistakes.status_code == 200
+    assert isinstance(mistakes.json()["mistakes"], list)
+
+
+def test_stage_two_learning_paths_flashcards_and_mindmaps(client):
+    headers = signed_in_client(client, "stage-two@example.com")
+    upload = client.post("/api/documents/upload", files={
+        "file": (
+            "biology.txt",
+            b"Photosynthesis converts light energy into chemical energy. "
+            b"Chlorophyll absorbs light in chloroplasts. "
+            b"Plants use carbon dioxide and water to produce glucose.",
+            "text/plain",
+        ),
+    }, headers=headers)
+    assert upload.status_code == 201
+    document_id = upload.json()["document"]["id"]
+
+    path = client.post("/api/learning/paths", json={
+        "title": "Master Photosynthesis",
+        "subject": "Science",
+        "goal": "Understand the process",
+        "document_id": document_id,
+    }, headers=headers)
+    assert path.status_code == 201
+    path_data = path.json()["path"]
+    assert len(path_data["milestones"]) == 5
+
+    milestone = path_data["milestones"][0]
+    completed = client.put(
+        f"/api/learning/paths/{path_data['id']}/milestones/{milestone['id']}",
+        json={"completed": True},
+        headers=headers,
+    )
+    assert completed.status_code == 200
+    assert completed.json()["progress"] == 20
+
+    deck = client.post("/api/learning/flashcards/decks", json={
+        "title": "Photosynthesis essentials",
+        "subject": "Science",
+        "document_id": document_id,
+    }, headers=headers)
+    assert deck.status_code == 201
+    deck_id = deck.json()["deck"]["id"]
+    card_data = client.get(f"/api/learning/flashcards/decks/{deck_id}/cards")
+    assert card_data.status_code == 200
+    cards = card_data.json()["cards"]
+    assert cards
+    reviewed = client.post(
+        f"/api/learning/flashcards/cards/{cards[0]['id']}/review",
+        json={"rating": "good"},
+        headers=headers,
+    )
+    assert reviewed.status_code == 200
+    assert reviewed.json()["interval_days"] >= 1
+
+    mindmap = client.post("/api/learning/mindmaps", json={
+        "title": "Photosynthesis",
+        "document_id": document_id,
+    }, headers=headers)
+    assert mindmap.status_code == 201
+    assert mindmap.json()["mindmap"]["content"]["children"]
+    assert client.get("/api/learning/mindmaps").json()["mindmaps"]
 
 
 def test_documented_launcher_is_the_canonical_app():
@@ -127,6 +384,15 @@ def test_user_scoped_tasks_settings_motivation_progress_and_games(client):
     response = client.get("/api/settings")
     assert response.status_code == 200
     assert client.put("/api/settings", json={"daily_study_target": 45}, headers=headers).json()["daily_study_target"] == 45
+    personalized = client.put("/api/settings", json={
+        "primary_subject": "Science",
+        "learning_goal": "Prepare for the final exam",
+        "onboarding_completed": True,
+    }, headers=headers)
+    assert personalized.status_code == 200
+    assert personalized.json()["primary_subject"] == "Science"
+    assert personalized.json()["learning_goal"] == "Prepare for the final exam"
+    assert personalized.json()["onboarding_completed"] is True
 
     daily = client.get("/api/motivation/daily").json()
     challenge_id = daily["challenge"]["id"]
@@ -148,6 +414,7 @@ def test_user_scoped_tasks_settings_motivation_progress_and_games(client):
     assert game.status_code == 201
     assert client.get("/api/games", headers=headers).json()["games"] == [
         "quick", "scramble", "number", "memory", "focus",
+        "sequence", "category", "sorting",
     ]
     game_id = game.json()["id"]
     assert client.post(f"/api/games/sessions/{game_id}/submit", json={
@@ -319,6 +586,53 @@ def test_s3_document_adapter_round_trips_only_for_owning_user(client, monkeypatc
 
     assert client.delete(f"/api/documents/{document_id}", headers=headers).status_code == 200
     assert stored == {}
+
+
+def test_provider_free_document_generation_and_unique_games(client):
+    headers = signed_in_client(client, "local-ai@example.com")
+    upload = client.post("/api/documents/upload", files={
+        "file": (
+            "photosynthesis.txt",
+            b"Photosynthesis converts light energy into chemical energy. "
+            b"Chlorophyll absorbs light in plant chloroplasts. "
+            b"Plants use carbon dioxide and water to produce glucose.",
+            "text/plain",
+        ),
+    }, headers=headers)
+    assert upload.status_code == 201
+    document_id = upload.json()["document"]["id"]
+
+    analysis = client.post(f"/api/agent/analyze/{document_id}", json={}, headers=headers)
+    assert analysis.status_code == 200
+    assert "Key terms" in analysis.json()["analysis"]
+
+    chat = client.post("/api/agent/chat", json={
+        "message": "What is chlorophyll?",
+        "document_id": document_id,
+    }, headers=headers)
+    assert chat.status_code == 200
+    assert "chlorophyll" in chat.json()["answer"].lower()
+
+    notes = client.post("/api/notes/generate", json={
+        "document_id": document_id,
+        "language": "en",
+        "learner_level": "beginner",
+    }, headers=headers)
+    assert notes.status_code == 201
+    assert "Key Concepts" in notes.json()["content"]
+
+    quiz = client.post("/api/quizzes/generate", json={
+        "document_id": document_id,
+        "question_count": 3,
+        "difficulty": "medium",
+    }, headers=headers)
+    assert quiz.status_code == 201
+    assert len(quiz.json()["questions"]) == 3
+
+    for game_type in ("sequence", "category", "sorting"):
+        game = client.post("/api/games/sessions", json={"game_type": game_type}, headers=headers)
+        assert game.status_code == 201
+        assert game.json()["session_id"]
 
 
 def test_document_agents_notes_and_server_scored_quiz(client, monkeypatch):

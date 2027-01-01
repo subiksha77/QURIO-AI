@@ -42,6 +42,9 @@ document.addEventListener("DOMContentLoaded", () => {
       if (currentGame === "scramble") await wordScramble();
       if (currentGame === "focus") await focusSprint();
       if (currentGame === "number") await numberChallenge();
+      if (currentGame === "sequence") await sequenceChallenge();
+      if (currentGame === "category") await categoryHunter();
+      if (currentGame === "sorting") await sortingChallenge();
     } catch (error) {
       showError(error);
     }
@@ -243,5 +246,90 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch (error) { showError(error); }
     }
     showProblem();
+  }
+
+  async function sequenceChallenge() {
+    const session = await begin("sequence");
+    let index = 0;
+    const answers = [];
+    function showSequence() {
+      const item = session.sequences[index];
+      stage.innerHTML = `<div class="game-toolbar"><strong>Pattern ${index + 1}/${session.sequences.length}</strong></div><div class="number-question">${item.terms.join("  ·  ")}</div><p style="text-align:center;color:var(--muted)">Hint: ${QurioApp.escapeHtml(item.hint)}</p><div class="field" style="max-width:220px;margin:18px auto"><label for="sequenceAnswer">Next term</label><input id="sequenceAnswer" type="number"></div><div style="text-align:center"><button class="btn btn-primary" id="sequenceSubmit">Submit</button></div>`;
+      const submit = () => {
+        const value = document.getElementById("sequenceAnswer").value;
+        if (value === "") return;
+        answers.push(Number(value));
+        index += 1;
+        if (index < session.sequences.length) showSequence();
+        else complete();
+      };
+      document.getElementById("sequenceSubmit").addEventListener("click", submit);
+      document.getElementById("sequenceAnswer").addEventListener("keydown", event => {
+        if (event.key === "Enter") submit();
+      });
+    }
+    async function complete() {
+      const result = await QurioAPI.completeGame(session.session_id, { answers, elapsed_seconds: Math.floor((Date.now() - gameStartedAt) / 1000) });
+      finishCard(result, () => renderGame());
+    }
+    showSequence();
+  }
+
+  async function categoryHunter() {
+    const session = await begin("category");
+    const selected = new Set();
+    stage.innerHTML = `<div class="game-toolbar"><strong>Find every ${QurioApp.escapeHtml(session.category.name)}</strong></div><div class="quiz-options">${session.category.items.map((item, index) => `<button class="btn btn-secondary category-answer" data-index="${index}">${QurioApp.escapeHtml(item)}</button>`).join("")}</div><div style="text-align:center;margin-top:18px"><button class="btn btn-primary" id="categorySubmit">Submit selection</button></div>`;
+    stage.querySelectorAll(".category-answer").forEach(button => button.addEventListener("click", () => {
+      const index = Number(button.dataset.index);
+      if (selected.has(index)) {
+        selected.delete(index);
+        button.classList.remove("active");
+      } else {
+        selected.add(index);
+        button.classList.add("active");
+      }
+    }));
+    document.getElementById("categorySubmit").addEventListener("click", async () => {
+      try {
+        const result = await QurioAPI.completeGame(session.session_id, {
+          answers: [Array.from(selected).sort((a, b) => a - b)],
+          elapsed_seconds: Math.floor((Date.now() - gameStartedAt) / 1000)
+        });
+        finishCard(result, () => renderGame());
+      } catch (error) { showError(error); }
+    });
+  }
+
+  async function sortingChallenge() {
+    const session = await begin("sorting");
+    let items = [...session.sorting.items];
+    let selectedIndex = null;
+    function renderItems() {
+      stage.innerHTML = `<div class="game-toolbar"><strong>${QurioApp.escapeHtml(session.sorting.title)}</strong></div><p style="text-align:center;color:var(--muted)">Tap two items to swap them into the correct order.</p><div class="quiz-options">${items.map((item, index) => `<button class="btn btn-secondary sorting-item" data-index="${index}">${QurioApp.escapeHtml(item)}</button>`).join("")}</div><div style="text-align:center;margin-top:18px"><button class="btn btn-primary" id="sortingSubmit">Submit order</button></div>`;
+      stage.querySelectorAll(".sorting-item").forEach(button => button.addEventListener("click", () => {
+        const index = Number(button.dataset.index);
+        if (selectedIndex === null) {
+          selectedIndex = index;
+          button.classList.add("active");
+        } else if (selectedIndex === index) {
+          selectedIndex = null;
+          button.classList.remove("active");
+        } else {
+          [items[selectedIndex], items[index]] = [items[index], items[selectedIndex]];
+          selectedIndex = null;
+          renderItems();
+        }
+      }));
+      document.getElementById("sortingSubmit").addEventListener("click", async () => {
+        try {
+          const result = await QurioAPI.completeGame(session.session_id, {
+            answers: [items],
+            elapsed_seconds: Math.floor((Date.now() - gameStartedAt) / 1000)
+          });
+          finishCard(result, () => renderGame());
+        } catch (error) { showError(error); }
+      });
+    }
+    renderItems();
   }
 });

@@ -6,6 +6,8 @@ document.addEventListener("DOMContentLoaded", () => {
   let questions = [];
   let submitted = false;
   let quizTopic = "General";
+  let quizTimer = null;
+  let remainingSeconds = 0;
   loadDocuments();
   QurioAPI.getSettings().then(settings => {
     const language = document.getElementById("quizLanguage");
@@ -62,15 +64,49 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function renderQuiz() {
-    area.innerHTML = questions.map((question, index) => {
+    if (quizTimer) clearInterval(quizTimer);
+    remainingSeconds = Number(document.getElementById("quizDuration")?.value || 0);
+    const timerHtml = remainingSeconds
+      ? `<div class="card score-card" id="quizTimer" role="timer" aria-live="polite" style="margin-bottom:14px;padding:10px"><strong id="quizTimerValue" style="font-size:24px">${formatTime(remainingSeconds)}</strong></div>`
+      : "";
+    area.innerHTML = timerHtml + `<div class="card" id="questionNavigator" style="margin-bottom:14px"><div class="card-body" style="display:flex;flex-wrap:wrap;gap:8px">${questions.map((_, index) => `<button class="btn btn-secondary quiz-nav" type="button" data-question-index="${index}" aria-label="Go to question ${index + 1}">${index + 1}</button>`).join("")}</div></div>` + questions.map((question, index) => {
       const type = question.question_type || "multiple_choice";
       const answerControl = type === "short_answer"
         ? `<label class="field"><span>Answer</span><textarea name="question-${index}" maxlength="2000" aria-label="Answer to question ${index + 1}"></textarea></label>`
         : `<div class="grid" style="gap:8px;margin-top:14px">${question.options.map((option, optionIndex) => `<label class="option-label"><input type="radio" name="question-${index}" value="${optionIndex}"><span>${QurioApp.escapeHtml(option)}</span></label>`).join("")}</div>`;
       return `<article class="card question-card"><div class="card-body"><strong>${index + 1}. ${QurioApp.escapeHtml(question.question)}</strong><div style="margin-top:14px">${answerControl}</div><div class="explanation" data-explanation="${index}" hidden></div></div></article>`;
     }).join("") + '<div class="card"><div class="card-body" style="display:flex;justify-content:flex-end;gap:10px"><button class="btn btn-secondary" id="restartQuiz">Restart</button><button class="btn btn-primary" id="submitQuiz">Submit answers</button></div></div>';
-    document.getElementById("submitQuiz").addEventListener("click", submitQuiz);
+    document.getElementById("submitQuiz").addEventListener("click", () => {
+      if (!window.confirm("Submit this quiz now?")) return;
+      submitQuiz();
+    });
     document.getElementById("restartQuiz").addEventListener("click", generateQuiz);
+    area.querySelectorAll(".quiz-nav").forEach(button => button.addEventListener("click", () => {
+      const index = Number(button.dataset.questionIndex);
+      area.querySelectorAll(".question-card")[index]?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }));
+    area.querySelectorAll("input[type='radio'], textarea").forEach(control => control.addEventListener("change", () => {
+      const index = control.name?.startsWith("question-")
+        ? Number(control.name.split("-")[1])
+        : null;
+      if (index !== null) area.querySelector(`[data-question-index="${index}"]`)?.classList.add("btn-primary");
+    }));
+    if (remainingSeconds) {
+      quizTimer = setInterval(() => {
+        remainingSeconds -= 1;
+        const timerValue = document.getElementById("quizTimerValue");
+        if (timerValue) timerValue.textContent = formatTime(Math.max(0, remainingSeconds));
+        if (remainingSeconds <= 0) {
+          clearInterval(quizTimer);
+          QurioApp.toast("Time is up. Submitting your quiz.", "error");
+          submitQuiz();
+        }
+      }, 1000);
+    }
+  }
+
+  function formatTime(seconds) {
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   }
 
   async function submitQuiz() {

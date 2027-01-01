@@ -1,0 +1,7 @@
+document.addEventListener("DOMContentLoaded",()=>{
+  QurioApp.init("career");
+  async function load(){try{const data=await QurioAPI.getCareerProfile();if(data.profile)render(data.profile)}catch(error){QurioApp.toast(error.message,"error")}}
+  function render(profile){document.getElementById("careerRoadmapTitle").textContent=`Roadmap: ${profile.target_role}`;document.getElementById("targetRole").value=profile.target_role;document.getElementById("interests").value=(profile.interests||[]).join(", ");document.getElementById("skills").value=(profile.skills||[]).join(", ");document.getElementById("careerRoadmap").innerHTML=(profile.roadmap||[]).map((step,index)=>`<div class="roadmap-step"><span class="step-number">${index+1}</span><div><strong>${QurioApp.escapeHtml(step.title)}</strong><div style="margin-top:6px"><span class="badge badge-${step.status==="active"?"success":"info"}">${step.status}</span></div></div></div>`).join("")}
+  document.getElementById("careerForm").addEventListener("submit",async event=>{event.preventDefault();const split=value=>value.split(",").map(item=>item.trim()).filter(Boolean);try{const profile=await QurioAPI.saveCareerProfile({target_role:document.getElementById("targetRole").value.trim(),interests:split(document.getElementById("interests").value),skills:split(document.getElementById("skills").value)});render(profile.profile);QurioApp.toast("Career roadmap saved","success")}catch(error){QurioApp.toast(error.message,"error")}});
+  load();
+});

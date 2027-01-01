@@ -37,6 +37,17 @@ window.QurioApp = (() => {
     const nav = [
       ["dashboard", "layout-dashboard", "Dashboard"],
       ["assistant", "message-square-text", "AI Assistant"],
+      ["learning", "route", "Learning Paths"],
+      ["flashcards", "layers", "Flashcards"],
+      ["mindmaps", "network", "Mind Maps"],
+      ["exams", "clipboard-check", "Exam Center"],
+      ["coding", "braces", "Coding Lab"],
+      ["career", "briefcase-business", "Career Guidance"],
+      ["rooms", "users-round", "Study Rooms"],
+      ["community", "messages-square", "Community"],
+      ["twin", "brain", "AI Learning Twin"],
+      ["classrooms", "graduation-cap", "Teacher Portal"],
+      ["admin", "shield-check", "Admin"],
       ["documents", "files", "My Documents"],
       ["notes", "notebook-tabs", "Notes"],
       ["planner", "calendar-days", "Study Planner"],
@@ -85,7 +96,25 @@ window.QurioApp = (() => {
           </div>
         </div>
       </header>
+      <nav class="mobile-nav" aria-label="Mobile navigation">
+        <a class="${activePage === "dashboard" ? "active" : ""}" href="dashboard.html">${icon("layout-dashboard")}<span>Home</span></a>
+        <a class="${activePage === "assistant" ? "active" : ""}" href="assistant.html">${icon("message-square-text")}<span>AI</span></a>
+        <a class="${activePage === "documents" ? "active" : ""}" href="documents.html">${icon("files")}<span>Docs</span></a>
+        <a class="${activePage === "planner" ? "active" : ""}" href="planner.html">${icon("calendar-days")}<span>Plan</span></a>
+        <a class="${activePage === "progress" ? "active" : ""}" href="progress.html">${icon("chart-no-axes-combined")}<span>Progress</span></a>
+      </nav>
     `);
+
+    QurioAPI.getPlatformStatus()
+      .then(status => {
+        if (!status.permissions?.teacher) {
+          document.querySelector('a.nav-link[href="classrooms.html"]')?.remove();
+          document.querySelector('a.nav-link[href="admin.html"]')?.remove();
+        } else if (!status.permissions?.admin) {
+          document.querySelector('a.nav-link[href="admin.html"]')?.remove();
+        }
+      })
+      .catch(() => {});
 
     const sidebar = document.getElementById("sidebar");
     const overlay = document.getElementById("sidebarOverlay");
@@ -125,7 +154,9 @@ window.QurioApp = (() => {
         const term = search.value.trim().toLowerCase();
         const routes = [
           ["document","documents"],["note","notes"],["quiz","quizzes"],["plan","planner"],
-          ["task","planner"],["game","games"],["motivation","motivation"],["progress","progress"],["security","security"]
+          ["task","planner"],["game","games"],["motivation","motivation"],["progress","progress"],["security","security"],
+          ["flashcard","flashcards"],["mind map","mindmaps"],["learning path","learning"],
+          ["exam","exams"],["coding","coding"],["career","career"]
         ];
         const match = routes.find(([key]) => term.includes(key));
         if (match) window.location.href = `${match[1]}.html`;
@@ -165,13 +196,40 @@ window.QurioApp = (() => {
     if (!region) {
       region = document.createElement("div");
       region.className = "toast-region";
+      region.setAttribute("role", "status");
+      region.setAttribute("aria-live", "polite");
+      region.setAttribute("aria-atomic", "true");
       document.body.appendChild(region);
     }
     const item = document.createElement("div");
     item.className = `toast ${type}`;
-    item.innerHTML = `<span>${type === "success" ? icon("circle-check") : type === "error" ? icon("circle-alert") : icon("info")}</span><span>${escapeHtml(message)}</span>`;
+    item.setAttribute("role", "alert");
+    item.innerHTML = `<span aria-hidden="true">${type === "success" ? icon("circle-check") : type === "error" ? icon("circle-alert") : icon("info")}</span><span>${escapeHtml(message)}</span>`;
     region.appendChild(item);
     setTimeout(() => item.remove(), 4500);
+    // Also push to the dedicated screen-reader live region if present
+    announce(message);
+  }
+
+  /**
+   * Announce a message to screen readers via a visually-hidden live region.
+   * The region is created once and reused.
+   */
+  function announce(message, priority = "polite") {
+    let liveRegion = document.getElementById("qurio-sr-announcer");
+    if (!liveRegion) {
+      liveRegion = document.createElement("div");
+      liveRegion.id = "qurio-sr-announcer";
+      liveRegion.setAttribute("aria-live", priority);
+      liveRegion.setAttribute("aria-atomic", "true");
+      // Visually hidden but accessible to screen readers
+      liveRegion.style.cssText =
+        "position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;";
+      document.body.appendChild(liveRegion);
+    }
+    // Clear then set so the same message triggers a re-announcement
+    liveRegion.textContent = "";
+    requestAnimationFrame(() => { liveRegion.textContent = message; });
   }
 
   function escapeHtml(value) {
@@ -276,6 +334,7 @@ window.QurioApp = (() => {
     getPresentationMode,
     applyAccessibilityPreferences,
     toast,
+    announce,
     escapeHtml,
     loading,
     empty,

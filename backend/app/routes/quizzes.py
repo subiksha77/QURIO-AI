@@ -9,7 +9,15 @@ from ..database import get_db
 from ..dependencies import current_user
 from ..schemas import QuizGenerateRequest, QuizSubmitRequest
 from ..security import check_rate_limit
-from ..services import add_agent_task, award_xp, call_llm, finish_agent_task, retrieve_chunks, touch_activity
+from ..services import (
+    add_agent_task,
+    award_xp,
+    call_llm,
+    finish_agent_task,
+    local_quiz_items,
+    retrieve_chunks,
+    touch_activity,
+)
 
 router = APIRouter(prefix="/api/quizzes", tags=["quizzes"])
 
@@ -40,9 +48,24 @@ def generate_quiz(
     chunks = retrieve_chunks(db, user.id, document.id, document.extracted_text[:2000], limit=8)
     source = "\n\n".join(chunk["content"] for chunk in chunks) or document.extracted_text[:12000]
     language_name = {"en": "English", "ta": "Tamil", "hi": "Hindi"}[payload.language]
+    level_guidance = {
+        "beginner": (
+            "Write questions and options in plain language. "
+            "Avoid technical jargon; define key terms inside the question text."
+        ),
+        "intermediate": (
+            "Assume foundational knowledge. "
+            "Include application and reasoning questions, not only recall."
+        ),
+        "advanced": (
+            "Include analytical, synthesis, and evaluation questions. "
+            "Use precise terminology and expect nuanced understanding."
+        ),
+    }[payload.learner_level]
     prompt = (
         f"Create exactly {payload.question_count} multiple-choice study questions at {payload.difficulty} difficulty. "
         f"Write the questions, options, and explanations in {language_name}. "
+        f"Adjust depth for a {payload.learner_level} learner: {level_guidance} "
         f"Use the topic '{payload.topic.strip()}'. "
         "Return a JSON object with a questions array. Include multiple_choice and true_false items where suitable. "
         "You may include short_answer items with a concise correct_text value. "
@@ -58,8 +81,17 @@ def generate_quiz(
             {"role": "user", "content": prompt},
         ], json_mode=True))
     except HTTPException as error:
-        finish_agent_task(db, task, "failed", error=str(error.detail))
-        raise
+        if error.status_code == 503:
+            generated = {
+                "questions": local_quiz_items(
+                    document.extracted_text,
+                    payload.question_count,
+                    topic=payload.topic,
+                )
+            }
+        else:
+            finish_agent_task(db, task, "failed", error=str(error.detail))
+            raise
     except json.JSONDecodeError as error:
         finish_agent_task(db, task, "failed", error="Invalid JSON from model")
         raise HTTPException(status_code=502, detail="The AI provider returned invalid quiz data.") from error

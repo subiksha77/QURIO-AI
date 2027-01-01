@@ -46,6 +46,31 @@ document.addEventListener("DOMContentLoaded", () => {
     renderEmpty();
     QurioApp.toast("Conversation cleared");
   });
+  const explainBackForm = document.getElementById("explainBackForm");
+  if (explainBackForm) {
+    explainBackForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      const result = document.getElementById("explainBackResult");
+      const submit = explainBackForm.querySelector("button[type='submit']");
+      submit.disabled = true;
+      try {
+        const evaluation = await QurioAPI.explainBack({
+          document_id: select.value || null,
+          prompt: document.getElementById("explainPrompt").value.trim(),
+          explanation: document.getElementById("explainText").value.trim()
+        });
+        const missing = evaluation.missing_terms?.length
+          ? `<p><strong>Missing terms:</strong> ${evaluation.missing_terms.map(QurioApp.escapeHtml).join(", ")}</p>`
+          : "";
+        result.innerHTML = `<div class="badge badge-${evaluation.score >= 80 ? "success" : "warning"}">${evaluation.score}% understanding</div><p style="color:var(--muted);margin-bottom:0">${QurioApp.escapeHtml(evaluation.feedback)}</p>${missing}`;
+        QurioApp.toast("Explain-back evaluation complete", evaluation.score >= 80 ? "success" : "info");
+      } catch (error) {
+        result.innerHTML = QurioApp.errorState(error.message);
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  }
   input.addEventListener("keydown", event => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
@@ -75,6 +100,17 @@ document.addEventListener("DOMContentLoaded", () => {
           <option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option>
         </select>
       </label>
+      <label>Tutor mode
+        <select id="tutorMode" aria-label="Tutor mode">
+          <option value="personal_tutor">Personal tutor</option>
+          <option value="teacher">Teacher</option>
+          <option value="socratic">Socratic</option>
+          <option value="examples">Worked examples</option>
+          <option value="simplifier">Simplify</option>
+          <option value="compare">Compare concepts</option>
+          <option value="exam">Exam coach</option>
+        </select>
+      </label>
       <label>Text size
         <select id="learningTextSize" aria-label="Text size">
           <option value="16px">Standard</option><option value="18px">Large</option><option value="20px">Largest</option>
@@ -87,6 +123,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const language = controls.querySelector("#responseLanguage");
     const level = controls.querySelector("#learnerLevel");
+    const tutorMode = controls.querySelector("#tutorMode");
     const textSize = controls.querySelector("#learningTextSize");
     const highContrast = controls.querySelector("#highContrast");
     const lowBandwidth = controls.querySelector("#lowBandwidth");
@@ -147,7 +184,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
 
-    return { language, level, highContrast, lowBandwidth };
+    return { language, level, tutorMode, highContrast, lowBandwidth };
   }
 
   async function loadDocuments() {
@@ -212,7 +249,8 @@ document.addEventListener("DOMContentLoaded", () => {
         history: previousHistory,
         conversation_id: conversationId,
         language: learningPreferences.language.value,
-        learner_level: learningPreferences.level.value
+        learner_level: learningPreferences.level.value,
+        tutor_mode: learningPreferences.tutorMode.value
       });
       typing.remove();
       const answer = response?.answer || response?.response || response?.message;
@@ -228,6 +266,81 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("chatStatus").textContent = "Connection unavailable";
       QurioApp.toast(error.message, "error");
     }
+  }
+
+  function renderAssistantContent(content) {
+    const escaped = QurioApp.escapeHtml(String(content || ""));
+    const codeBlocks = [];
+    let withPlaceholders = escaped.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_match, _language, code) => {
+      const placeholder = `\u0000CODE${codeBlocks.length}\u0000`;
+      codeBlocks.push(`<pre><code>${code.trim()}</code></pre>`);
+      return placeholder;
+    });
+    const lines = withPlaceholders.split(/\r?\n/);
+    const html = [];
+    let listType = null;
+    const closeList = () => {
+      if (listType) {
+        html.push(`</${listType}>`);
+        listType = null;
+      }
+    };
+    lines.forEach(line => {
+      if (/^\u0000CODE\d+\u0000$/.test(line.trim())) {
+        closeList();
+        const index = Number(line.trim().match(/(\d+)/)?.[1] || 0);
+        html.push(codeBlocks[index] || "");
+        return;
+      }
+      if (/^###\s/.test(line)) {
+        closeList();
+        html.push(`<h3>${line.replace(/^###\s/, "")}</h3>`);
+        return;
+      }
+      if (/^##\s/.test(line)) {
+        closeList();
+        html.push(`<h2>${line.replace(/^##\s/, "")}</h2>`);
+        return;
+      }
+      if (/^#\s/.test(line)) {
+        closeList();
+        html.push(`<h1>${line.replace(/^#\s/, "")}</h1>`);
+        return;
+      }
+      if (/^[-*]\s/.test(line)) {
+        if (listType !== "ul") {
+          closeList();
+          listType = "ul";
+          html.push("<ul>");
+        }
+        html.push(`<li>${formatInline(line.replace(/^[-*]\s/, ""))}</li>`);
+        return;
+      }
+      if (/^\d+\.\s/.test(line)) {
+        if (listType !== "ol") {
+          closeList();
+          listType = "ol";
+          html.push("<ol>");
+        }
+        html.push(`<li>${formatInline(line.replace(/^\d+\.\s/, ""))}</li>`);
+        return;
+      }
+      closeList();
+      if (!line.trim()) {
+        html.push("");
+        return;
+      }
+      html.push(`<p>${formatInline(line)}</p>`);
+    });
+    closeList();
+    return html.join("").replace(/<\/p><p>/g, "</p><p>");
+  }
+
+  function formatInline(text) {
+    return text
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\[(.+?)\]\((https?:\/\/[^\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   }
 
   function appendMessage(role, content, sources = [], isError = false) {
@@ -248,12 +361,21 @@ document.addEventListener("DOMContentLoaded", () => {
       }).join("")}</div>`
       : "";
     const readButton = role === "assistant" && !isError
-      ? '<button type="button" class="btn btn-secondary read-aloud" aria-label="Read assistant response aloud">Read aloud</button><button type="button" class="btn btn-secondary replay-aloud" aria-label="Replay assistant response">Replay</button><button type="button" class="btn btn-secondary stop-aloud" aria-label="Stop spoken response">Stop</button>'
+      ? '<button type="button" class="btn btn-secondary read-aloud" aria-label="Read assistant response aloud">Read aloud</button><button type="button" class="btn btn-secondary replay-aloud" aria-label="Replay assistant response">Replay</button><button type="button" class="btn btn-secondary stop-aloud" aria-label="Stop spoken response">Stop</button><button type="button" class="btn btn-secondary copy-response" aria-label="Copy assistant response">Copy</button>'
       : "";
     const saveButton = role === "assistant" && !isError
       ? '<button type="button" class="btn btn-secondary save-offline" aria-label="Save assistant response on this device">Save offline</button>'
       : "";
-    item.innerHTML = `${avatar}<div class="message-bubble${isError ? " error-state" : ""}" style="${isError ? "min-height:auto" : ""}">${QurioApp.escapeHtml(content)}${sourceHtml}${readButton}${saveButton}</div>`;
+    item.innerHTML = `${avatar}<div class="message-bubble${isError ? " error-state" : ""}" style="${isError ? "min-height:auto" : ""}">${role === "assistant" && !isError ? renderAssistantContent(content) : QurioApp.escapeHtml(content)}${sourceHtml}<div class="assistant-actions">${readButton}${saveButton}</div></div>`;
+    const copyButton = item.querySelector(".copy-response");
+    if (copyButton) copyButton.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(content);
+        QurioApp.toast("Response copied", "success");
+      } catch {
+        QurioApp.toast("Could not copy the response", "error");
+      }
+    });
     const readAloud = item.querySelector(".read-aloud");
     const speak = () => {
       if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {

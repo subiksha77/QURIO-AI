@@ -93,7 +93,7 @@ The frontend submits question-ID-based answer objects. `selected_index` may be `
 
 | Method | Path | Access | Request / response |
 |---|---|---|---|
-| GET | `/api/games` | Session | Available game types |
+| GET | `/api/games` | Session | Available types: quick, scramble, number, memory, focus, sequence, category, sorting |
 | POST | `/api/games/sessions` | Session + CSRF | `{ "game_type" }`; returns server-issued challenge |
 | POST | `/api/games/sessions/{id}/start` | Session + CSRF | Starts/resumes a focus timer on the server |
 | POST | `/api/games/sessions/{id}/pause` | Session + CSRF | Pauses and records server-measured elapsed focus time |
