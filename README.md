@@ -3,7 +3,26 @@
 QURIO AI is a student study workspace with a browser-based frontend and a FastAPI backend. It supports accounts, private documents and notes, study tasks, AI-assisted study workflows, server-graded quizzes and games, progress, and account security.
 
 Core features include PDF, DOCX and TXT uploads; document-grounded chat, analysis, notes and quiz generation (with an optional AI provider); persistent tasks and account progress; CSRF-protected sessions and per-user data isolation; and eight server-verified browser games.
-The 2.0 workspace also includes learning paths, flashcards, mind maps, exam and coding preparation, career roadmaps, study rooms, community questions, and a learning twin.
+
+## Features and how they work
+
+| Feature | How to use it and what it does |
+|---|---|
+| Document-grounded AI tutor | Upload a PDF, DOCX, or TXT file, then open **AI Assistant**, optionally select the document, choose a tutor mode and response language, and ask a question. You can also use explain-back to receive a score and record learning mistakes. AI responses require a configured provider; see [AI setup](#configure-and-verify-the-ai-assistant). |
+| Learning paths | In **Learning Paths**, enter a title, subject, goal, and optionally select one of your documents. QURIO creates five ordered milestones, using terms from the document when available. Completing milestones updates saved progress; finishing the path awards XP. |
+| Flashcards | In **Flashcards**, create a deck and optionally base it on an uploaded document. Document text is turned into question-and-answer cards; without a document, the deck starts with a goal card. Reveal each answer and rate it **Again**, **Hard**, **Good**, or **Easy**. Reviews update the card's next due date using spaced-repetition intervals. |
+| Mind maps | In **Mind Maps**, give the map a title and optionally choose a document. QURIO extracts key terms and lays them out as a root, concept branches, and understand/practice leaves. Maps are saved to your account. |
+| Exam preparation | In **Exam Center**, create a plan with a subject, optional date, and optional source document. The plan contains five preparation chapters. Mark chapters complete and enter practice scores to update the readiness indicator; this is a planner, not an automatically generated exam simulator. |
+| Brain games | **Brain Games** offers Quick Quiz, Word Scramble, Number Challenge, Memory Match, Focus Sprint, Sequence, Category, and Sorting. The server issues challenges, checks submitted answers or game state, records results, and awards eligible XP. Focus-session time is measured by the server. |
+| Coding Lab | Choose a sample Python or JavaScript challenge, write a solution, and submit an attempt. QURIO saves a structural score and feedback. For safety, submitted code is **not executed**, so the score does not verify that a solution produces correct outputs. |
+| Career guidance | Enter a target role, interests, and skills on **Career Guidance**. Your profile and a four-step roadmap—fundamentals, portfolio, interviews, and applications—are saved to your account. This is a planning template, not a live job search or labor-market feed. |
+| Study rooms | Create a room with a topic, goal, and target duration, then share its invite code. Members can join and exchange saved messages; the owner can end the room. |
+| Community questions | Post a subject-tagged question and browse open questions on **Community**. Users can report a post; three reports send it for review. The current page supports questions and reporting, not threaded answers or voting. |
+| Learning Twin | **AI Learning Twin** summarizes saved learning settings, activity, streaks, quiz-topic performance, and explain-back mistakes into strengths, growth areas, revision risks, and recommendations. Use **Correct this** and the feedback form to save corrections. Recommendations are evidence-based rules, not external-LLM output, and become more useful as activity is recorded. |
+| Classrooms and administration | Teacher or admin accounts can create classrooms, enroll existing student accounts by email, and add assignments. Admins can view platform totals and update other users' roles. These permissions are enforced by the API; student accounts receive a permission error for teacher/admin operations. |
+| Offline lessons | From **AI Assistant**, save a generated response as an offline lesson. The app shell is cached by the service worker and lesson text is stored in this browser's IndexedDB; saved lessons can be synced to your account. Private documents, API data, and chat history are not cached, and AI generation still requires a network connection. |
+
+Personal study records—learning paths, flashcard decks, mind maps, exam plans, career profiles, and coding attempts—are persisted in the backend and scoped to the signed-in user. Study rooms are shared with their members, while community questions are visible to signed-in learners. Document-derived paths, cards, and maps use extracted text and do not require an LLM provider.
 
 ## Screenshots
 
@@ -162,7 +181,24 @@ Run JavaScript syntax checks with Node:
 Get-ChildItem frontend\js\*.js | ForEach-Object { node --check $_.FullName }
 ```
 
-The automated API suite covers CSRF, account creation/login/logout, expired and invalid sessions, salted password hashes, duplicate registration, user isolation, persisted settings, task XP idempotency, allowed and invalid uploads, download/deletion ownership, server-side quiz and game grading, password-reset invalidation, missing AI credentials, and security/dashboard access. Run the browser workflow in a modern browser for visual and JavaScript interaction testing.
+The automated API suite covers CSRF, account creation/login/logout, expired and invalid sessions, salted password hashes, duplicate registration, user isolation, persisted settings, task XP idempotency, allowed and invalid uploads, download/deletion ownership, server-side quiz and game grading, password-reset invalidation, missing AI credentials, learning paths, flashcard reviews, mind maps, exam readiness, coding submissions, career roadmaps, study rooms, community reports, Learning Twin feedback, and teacher/admin permissions. Run the browser workflow in a modern browser for visual and JavaScript interaction testing.
+
+## Deployment and maintenance additions
+
+- **Docker Compose** starts the FastAPI service and an Nginx-served frontend. Copy `backend\.env.example` to `backend\.env` before starting; Docker named volumes persist the database and uploaded files.
+
+  ```powershell
+  Copy-Item backend\.env.example backend\.env
+  docker compose up --build
+  ```
+
+- **SQLite backup helper** copies the configured database file to a timestamped backup. Defaults are `qurio.db` and `backups`; override either path with command-line arguments:
+
+  ```powershell
+  python scripts\backup_sqlite.py qurio.db backups
+  ```
+
+- **GitHub Actions CI** runs on pushes and pull requests. It installs backend dependencies, compiles the Python package, runs the API tests, and checks frontend JavaScript syntax.
 
 ## Troubleshooting
 
