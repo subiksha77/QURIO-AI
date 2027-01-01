@@ -1,224 +1,241 @@
-# QURIO AI
+# QURIO AI — Personalized Learning Platform
 
-QURIO AI is a student study workspace with a browser-based frontend and a FastAPI backend. It supports accounts, private documents and notes, study tasks, AI-assisted study workflows, server-graded quizzes and games, progress, and account security.
+<p align="center"><strong>Learn Smarter. Practice Better. Grow Faster.</strong></p>
 
-Core features include PDF, DOCX and TXT uploads; document-grounded chat, analysis, notes and quiz generation (with an optional AI provider); persistent tasks and account progress; CSRF-protected sessions and per-user data isolation; and eight server-verified browser games.
+QURIO AI is a browser-based study workspace backed by a FastAPI service. Learners can organize study materials, get document-grounded help, practice with quizzes and games, plan study goals, and track progress in one account.
 
-## Features and how they work
+## What you can do
 
-| Feature | How to use it and what it does |
+| Area | How it works |
 |---|---|
-| Document-grounded AI tutor | Upload a PDF, DOCX, or TXT file, then open **AI Assistant**, optionally select the document, choose a tutor mode and response language, and ask a question. You can also use explain-back to receive a score and record learning mistakes. AI responses require a configured provider; see [AI setup](#configure-and-verify-the-ai-assistant). |
-| Learning paths | In **Learning Paths**, enter a title, subject, goal, and optionally select one of your documents. QURIO creates five ordered milestones, using terms from the document when available. Completing milestones updates saved progress; finishing the path awards XP. |
-| Flashcards | In **Flashcards**, create a deck and optionally base it on an uploaded document. Document text is turned into question-and-answer cards; without a document, the deck starts with a goal card. Reveal each answer and rate it **Again**, **Hard**, **Good**, or **Easy**. Reviews update the card's next due date using spaced-repetition intervals. |
-| Mind maps | In **Mind Maps**, give the map a title and optionally choose a document. QURIO extracts key terms and lays them out as a root, concept branches, and understand/practice leaves. Maps are saved to your account. |
-| Exam preparation | In **Exam Center**, create a plan with a subject, optional date, and optional source document. The plan contains five preparation chapters. Mark chapters complete and enter practice scores to update the readiness indicator; this is a planner, not an automatically generated exam simulator. |
-| Brain games | **Brain Games** offers Quick Quiz, Word Scramble, Number Challenge, Memory Match, Focus Sprint, Sequence, Category, and Sorting. The server issues challenges, checks submitted answers or game state, records results, and awards eligible XP. Focus-session time is measured by the server. |
-| Coding Lab | Choose a sample Python or JavaScript challenge, write a solution, and submit an attempt. QURIO saves a structural score and feedback. For safety, submitted code is **not executed**, so the score does not verify that a solution produces correct outputs. |
-| Career guidance | Enter a target role, interests, and skills on **Career Guidance**. Your profile and a four-step roadmap—fundamentals, portfolio, interviews, and applications—are saved to your account. This is a planning template, not a live job search or labor-market feed. |
-| Study rooms | Create a room with a topic, goal, and target duration, then share its invite code. Members can join and exchange saved messages; the owner can end the room. |
-| Community questions | Post a subject-tagged question and browse open questions on **Community**. Users can report a post; three reports send it for review. The current page supports questions and reporting, not threaded answers or voting. |
-| Learning Twin | **AI Learning Twin** summarizes saved learning settings, activity, streaks, quiz-topic performance, and explain-back mistakes into strengths, growth areas, revision risks, and recommendations. Use **Correct this** and the feedback form to save corrections. Recommendations are evidence-based rules, not external-LLM output, and become more useful as activity is recorded. |
-| Classrooms and administration | Teacher or admin accounts can create classrooms, enroll existing student accounts by email, and add assignments. Admins can view platform totals and update other users' roles. These permissions are enforced by the API; student accounts receive a permission error for teacher/admin operations. |
-| Offline lessons | From **AI Assistant**, save a generated response as an offline lesson. The app shell is cached by the service worker and lesson text is stored in this browser's IndexedDB; saved lessons can be synced to your account. Private documents, API data, and chat history are not cached, and AI generation still requires a network connection. |
+| **Accounts and security** | Register and sign in with Argon2-hashed passwords and database-backed, HTTP-only sessions. CSRF protection, session controls, security events, password reset, account export, and account deletion are available. Reset emails require SendGrid configuration. |
+| **AI Study Assistant** | Ask questions in a conversation, optionally select an uploaded document for context, and see source references when available. Choose a tutor mode, response language, and explanation level. Explain-back assessments return a score and record learning mistakes. Browser voice input and speech playback are available where supported. A configured AI provider is required for model-generated answers. |
+| **Documents** | Upload PDF, DOCX, and TXT files (20 MiB maximum by default). Text is extracted, split into retrievable chunks, and kept with owner-scoped document records. Scanned PDFs can use optional local Tesseract OCR. Download and delete your own documents; storage can be local or configured for a private S3 bucket. |
+| **Notes** | Create, edit, search, export, and delete notes. Generate study notes from documents when an AI provider is configured, and associate notes with source material. |
+| **Study Planner** | Create, edit, and delete tasks with descriptions, priorities, and due dates. Mark tasks complete or reopen them; first-time completion can award XP. |
+| **Quizzes** | Generate quizzes from uploaded documents, submit answers, and review server-calculated scores and explanations. Correct answers and XP are not trusted from the browser. Topic performance can inform progress and Learning Twin recommendations. |
+| **Brain Games** | Play Quick Quiz, Word Scramble, Number Challenge, Memory Match, Focus Sprint, Sequence, Category, and Sorting. The API issues challenges and validates answers or game state; eligible rewards are calculated on the server. Focus time is measured by the server, with rewards gated on a completed focus session. |
+| **Dashboard** | See a summary of your current streak, XP, daily goal, challenge, documents, notes, quizzes, pending tasks, and recent activity, with shortcuts to the main study tools. |
+| **Progress and motivation** | Review study activity, tasks, quiz/game results, and topic performance. Daily Boost and the dashboard provide a motivational message and challenge; supported completed activities update progress and XP. |
+| **Learning paths** | Create a path with a title, subject, goal, and optional source document. QURIO builds five milestones and can use terms from the document. Mark milestones complete to update saved progress; completing a path awards XP. |
+| **Flashcards** | Create a deck with an optional document. Source sentences are used to make question-and-answer cards; a deck without a document starts with a goal card. Reveal answers and rate them Again, Hard, Good, or Easy to schedule the next review interval. |
+| **Mind maps** | Create a map from a title and optional document. Extracted key terms form a root-and-branch map with understand/practice leaves. Maps are saved to the signed-in account; this term-based generation does not require an LLM. |
+| **Exam Center** | Create an exam plan with a subject, optional date, and optional document. Each plan has five preparation chapters. Record chapter completion and practice scores to update the readiness indicator; this is a preparation planner, not an exam simulator. |
+| **Coding Lab** | Select a sample Python or JavaScript challenge and submit an attempt for a structural score and feedback. Submitted code is not executed, so the score does not confirm that its output is correct. |
+| **Career Guidance** | Save a target role, interests, and skills to receive a four-step planning roadmap covering fundamentals, a portfolio project, interview practice, and applications. It is not a live job board or labor-market feed. |
+| **Study Rooms** | Create a room with a topic, goal, and target duration. Members can join with an invite code and exchange saved messages; the owner can end the room. |
+| **Community** | Post and browse subject-tagged questions. Signed-in learners can report a question; three reports move it to review. Threaded replies and voting are not included. |
+| **Learning Twin** | See a learner profile, activity and streak signals, topic strengths and growth areas, revision risks, and recommendations. It uses saved settings, measured learning activity, quiz-topic performance, and explain-back mistakes; it is rule-based, not external-LLM output. Learners can submit corrections as feedback. |
+| **Classrooms and Admin** | Teacher or admin accounts can create classrooms, enroll existing student accounts by email, and add assignments. The Admin page displays platform totals. Role changes are protected by an admin-only API endpoint; the current Admin page does not provide a role-editing form. |
+| **Settings and accessibility** | Choose dark or light appearance, language, explanation level, daily study goal, text size, high contrast, low-bandwidth behavior, and notification or sound preferences. Presentation modes under **Settings → Appearance and demo** change the displayed demo label only; they do not enable AWS services. |
+| **Offline lessons** | Save an assistant response as an offline lesson in browser IndexedDB. The service worker caches the static app shell, and saved lesson text can be synced to the signed-in account. Private documents, API data, and chat history are not cached. |
 
-Personal study records—learning paths, flashcard decks, mind maps, exam plans, career profiles, and coding attempts—are persisted in the backend and scoped to the signed-in user. Study rooms are shared with their members, while community questions are visible to signed-in learners. Document-derived paths, cards, and maps use extracted text and do not require an LLM provider.
+Personal study records are scoped to the signed-in user. Study rooms are available to their members, and community questions are shared with signed-in learners. Teacher and admin permissions are enforced by the backend, not just hidden in the interface.
 
 ## Screenshots
 
-See the [complete screenshot gallery](./frontend/screenshots/README.md) for all 30 frontend pages.
+The [page screenshot gallery](./frontend/screenshots/README.md) contains screenshots for all 30 frontend HTML pages.
 
-On the assistant page, learners can explicitly save generated responses for offline reading. The service worker caches only the static application shell; saved lesson text is stored in browser IndexedDB and can be synchronized to the signed-in account. Local lesson content is unencrypted and should only be saved on a device the learner controls. Private documents, API data, and chat history are not cached for offline use.
+## Technology and architecture
 
-## Ownership and demo modes
+- **Frontend:** HTML, CSS, vanilla JavaScript, Fetch API, IndexedDB, and service workers.
+- **Backend:** Python, FastAPI, Pydantic, and SQLAlchemy.
+- **Database:** SQLite by default; set `DATABASE_URL` to use another supported SQLAlchemy database.
+- **Authentication:** Argon2 password hashes, opaque database-backed sessions, HTTP-only cookies, and CSRF protection.
+- **Documents:** PyMuPDF for PDFs, python-docx for DOCX, UTF-8 for TXT, and optional Tesseract OCR for scanned pages.
+- **AI:** Optional OpenAI-compatible Chat Completions provider or Amazon Bedrock Converse API.
+- **Optional integrations:** Private S3 document storage and SendGrid password-reset delivery.
 
-QURIO AI is a single-developer project maintained in one repository and one coordinated codebase. The same application supports GHCI 27 and AWS Winter League presentations; select a mode under **Settings → Appearance and demo → Presentation mode**. The selected label is saved in this browser and appears on the application pages. The standard mode hides the demo badge.
+```text
+Browser (frontend pages, accessibility, offline lesson storage)
+        | authenticated REST requests
+        v
+FastAPI (auth, documents, learning, games, roles, progress)
+        |                     |
+        v                     v
+SQLAlchemy / database    Optional AI provider
+        |
+        +-- Local uploads or optional private S3 storage
+```
 
-The presentation mode is presentation metadata only. Selecting **AWS Winter League Demo** does not connect AWS services or change the backend provider. Optional Amazon Bedrock and S3 adapters are available, but require AWS credentials and configured resources and have not been verified against a live account. Cognito, DynamoDB persistence, Lambda/API Gateway, CloudFront hosting, and CloudWatch monitoring are not integrated.
+By default, the database is `qurio.db` in the repository root and uploaded originals are stored under `backend/uploads`. The Docker Compose configuration uses named volumes for its database and upload storage. Existing database files are not deleted at startup.
 
-Development is kept in small phases: (1) stabilize the existing application and its API contract, (2) implement and test the required learning features, (3) introduce cloud integrations behind configuration while preserving local development, and (4) validate both demo paths end to end. Finish and verify one phase before moving to the next.
-
-## Stack and repository layout
-
-- Frontend: HTML, CSS, vanilla JavaScript
-- Backend: Python 3.10+, FastAPI, SQLAlchemy, SQLite
-- Password hashing and sessions: Argon2 hashes and database-backed opaque sessions
-- Document extraction: PyMuPDF for PDF, python-docx for DOCX, and UTF-8 for TXT; scanned PDFs use optional local Tesseract OCR
-- AI: configurable OpenAI-compatible provider or Amazon Bedrock Converse API (optional)
-- Contract: [API_CONTRACT.md](./API_CONTRACT.md)
+## Repository layout
 
 ```text
 backend/
-  app/main.py             Canonical FastAPI application and router registration
-  app/routes/             Authentication, learning, games and account APIs
-  main.py                 Compatibility launcher alias (re-exports the canonical app)
-  requirements.txt        Runtime and test dependencies
-  .env.example            Environment variable template
-  tests/test_api.py       API, auth, isolation, upload, quiz and XP tests
+  app/main.py              FastAPI app and router registration
+  app/models.py            Database models
+  app/routes/              Authentication, documents, learning, games, and platform APIs
+  app/services.py          Shared document, AI, and progress services
+  requirements.txt         Python dependencies
+  tests/                   API and adapter tests
 frontend/
-  *.html                  Pages
-  js/                     API client and page integrations
+  *.html                   Application pages
+  css/                     Shared and page-specific styles
+  js/                      API client and page behavior
+  screenshots/             README gallery and page captures
+scripts/
+  backup_sqlite.py         Timestamped SQLite backup helper
+Dockerfile                 API container
+docker-compose.yml         API and Nginx frontend services
+nginx.conf                 Static hosting and API proxy configuration
+API_CONTRACT.md            HTTP API contract
 ```
 
-The canonical database defaults to `qurio.db` in the repository root (or the configured `DATABASE_URL`). Existing database files are not deleted or reset when the application starts. Uploaded originals are stored under `backend/uploads`; extracted text and chunks are user-scoped in SQLite. `backend.main:app`, if used by an older launch command, only re-exports the canonical application from `backend.app.main`; it does not define a second backend.
+## Run locally
 
-## Local development (Windows PowerShell)
+### Prerequisites
 
-1. Create and activate a virtual environment:
+- Python 3.10 or later.
+- Git.
+- Node.js if you want to run the JavaScript syntax checks.
+- Tesseract with the required language packs only if scanned-PDF OCR is needed.
+- An AI provider key only if you want model-generated assistant responses, notes, or quizzes.
 
-   ```powershell
-   python -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   ```
+### Windows PowerShell
 
-2. Install backend dependencies:
+Clone the repository, then create the environment from its root:
 
-   ```powershell
-   python -m pip install -r backend\requirements.txt
-   ```
+```powershell
+git clone https://github.com/subiksha77/QURIO-AI.git
+Set-Location QURIO-AI
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r backend\requirements.txt
+Copy-Item backend\.env.example backend\.env
+```
 
-3. Configure the backend:
+Edit `backend\.env` as needed, then start the API:
 
-   ```powershell
-   Copy-Item backend\.env.example backend\.env
-   ```
+```powershell
+python -m uvicorn backend.app.main:app --reload
+```
 
-   Edit `backend\.env` and set `LLM_API_KEY` to a key from your provider. The backend loads this file at startup; it is ignored by Git. Keep the key out of frontend files and chat messages. Replace `SECRET_KEY` with a random value before deployment.
+In a second terminal, from the repository root, serve the frontend:
 
-4. Start the API from the repository root:
+```powershell
+python -m http.server 5500 --directory frontend
+```
 
-   ```powershell
-   python -m uvicorn backend.app.main:app --reload
-   ```
+Open `http://localhost:5500`. The API is at `http://localhost:8000`; interactive API documentation is at `http://localhost:8000/docs`. Keep the hostname consistent (`localhost` or `127.0.0.1`) so browser cookies and CORS origins match.
 
-   The API is at `http://localhost:8000`; interactive OpenAPI docs are at `http://localhost:8000/docs`.
+### Linux or macOS
 
-5. In another terminal, serve the frontend:
+Clone the repository, then create the environment from its root:
 
-   ```powershell
-   python -m http.server 5500 --directory frontend
-   ```
+```bash
+git clone https://github.com/subiksha77/QURIO-AI.git
+cd QURIO-AI
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r backend/requirements.txt
+cp backend/.env.example backend/.env
+```
 
-   Open `http://localhost:5500`. The default frontend API origin is `http://localhost:8000`; the backend CORS origin defaults to `http://localhost:5500`. Keep the hostname consistent so session cookies are sent correctly.
+Start the API with `python -m uvicorn backend.app.main:app --reload`, then serve `frontend/` in another terminal with `python -m http.server 5500 --directory frontend`.
 
-## Environment configuration
+## Configuration
 
-| Variable | Required | Purpose |
-|---|---:|---|
-| `APP_ENV` | No | `development` by default; set `production` to require a secret |
-| `SECRET_KEY` | Production | Secret for session and CSRF security; use a unique random value |
-| `DATABASE_URL` | No | SQLAlchemy database URL; default `sqlite:///./qurio.db` from the repository root |
-| `FRONTEND_ORIGIN` | No | Exact browser origin allowed by CORS |
-| `SESSION_COOKIE_SECURE` | No | Secure cookie flag; enable for HTTPS deployments |
-| `SESSION_IDLE_TIMEOUT_MINUTES` | No | Session idle timeout; defaults to 60 minutes |
-| `SESSION_MAX_AGE_HOURS` | No | Maximum session age; defaults to 12 hours |
-| `MAX_UPLOAD_SIZE_MB` | No | Upload size limit; defaults to 20 MiB |
-| `OCR_LANGUAGES` | No | Tesseract language codes for scanned PDFs; defaults to `eng+tam+hin` |
-| `UPLOAD_DIR` | No | Local original-file storage directory |
-| `LLM_PROVIDER` | AI features | `openai_compatible`, `openai`, or `bedrock`; leave unset to disable AI |
-| `LLM_API_KEY` | AI features | Provider credential; keep it in the ignored backend `.env` file |
-| `LLM_MODEL` | AI features | Model identifier available to your provider account; defaults to `gpt-4o-mini` |
-| `LLM_BASE_URL` | AI features | OpenAI-compatible API base URL; defaults to `https://api.openai.com/v1` |
-| `AWS_REGION` | AWS features | Region used by the Bedrock and S3 adapters |
-| `DOCUMENT_STORAGE_BACKEND` | No | `local` by default; `s3` selects S3 document storage |
-| `S3_BUCKET` | S3 storage | Existing private bucket for user-scoped document objects |
-| `EMAIL_PROVIDER` | Password reset email | Set to `sendgrid` to enable SendGrid delivery |
-| `EMAIL_API_KEY`, `EMAIL_FROM` | Password reset email | SendGrid credential and sender address |
-| `RESET_PASSWORD_URL` | Password reset email | Frontend reset-page URL |
+`backend/.env.example` lists supported variables. The copied `backend/.env` is ignored by Git; do not commit real credentials.
 
-Without AI credentials or AWS Bedrock identity/model access, chat, summaries, notes, and quizzes return an actionable error; no fake AI output is returned. S3 mode requires an existing private bucket and an AWS identity with least-privilege object access to its `users/*` prefixes. Scanned PDFs require Tesseract and the selected language data installed on the API host; if unavailable, upload returns `503` instead of silently accepting an empty extraction. Password reset requests remain generic; an email is sent only when SendGrid is configured. Game and quiz XP is calculated and persisted by the backend, not local storage.
+| Variable | Purpose |
+|---|---|
+| `APP_ENV` | `development` by default; use `production` for deployment settings. |
+| `SECRET_KEY` | Session/CSRF security secret; replace the example value with a unique random value. |
+| `DATABASE_URL` | SQLAlchemy URL; defaults to `sqlite:///./qurio.db` when launched from the repository root. |
+| `FRONTEND_ORIGIN`, `FRONTEND_ORIGINS` | Allowed frontend origins for CORS. Use the exact scheme, host, and port. |
+| `SESSION_IDLE_TIMEOUT_MINUTES`, `SESSION_MAX_AGE_HOURS` | Session idle and maximum-age limits. |
+| `SESSION_COOKIE_SECURE` | Set to `true` when serving over HTTPS. |
+| `MAX_UPLOAD_SIZE_MB` | Upload limit; defaults to 20 MiB. |
+| `OCR_LANGUAGES` | Tesseract language codes; defaults to `eng+tam+hin`. |
+| `UPLOAD_DIR` | Local document storage directory. |
+| `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL` | Optional OpenAI-compatible or Bedrock AI configuration. |
+| `AWS_REGION` | Region for optional Bedrock and S3 adapters. |
+| `DOCUMENT_STORAGE_BACKEND`, `S3_BUCKET` | Use `s3` and an existing private bucket to enable S3 document storage. |
+| `EMAIL_PROVIDER`, `EMAIL_API_KEY`, `EMAIL_FROM` | Optional SendGrid password-reset email configuration. |
+| `RESET_PASSWORD_URL` | Frontend URL used in password reset links. |
 
-### Configure and verify the AI assistant
+### Configure the AI assistant
 
-The canonical backend sends authenticated requests to the OpenAI-compatible **Chat Completions** endpoint at `{LLM_BASE_URL}/chat/completions`, using a bearer API key, the configured model, and a `messages` array. The implementation uses this API format; it does not require a provider-specific Python SDK. For OpenAI, the existing default base URL is `https://api.openai.com/v1`. The template's `gpt-4o-mini` is only a default model identifier; confirm that the model is available to your provider account or replace it with an identifier your provider supplies.
-
-1. Obtain an API key, a model identifier enabled for that key, and the provider's OpenAI-compatible base URL. Do not send the key to the frontend or commit it.
-2. From the repository root, copy `backend\.env.example` to `backend\.env` if you have not already, then edit `backend\.env`:
-
-   ```dotenv
-   LLM_API_KEY=your-provider-key
-   LLM_MODEL=provider-model-id
-   LLM_BASE_URL=https://api.openai.com/v1
-   ```
-
-   Replace the model and URL with the values for your provider. `LLM_MODEL` and `LLM_BASE_URL` have OpenAI-oriented defaults, but setting them explicitly avoids using a model or endpoint that your account does not support.    The canonical app reads `LLM_API_KEY` from `backend\.env`; it does not read API keys from frontend code.
-
-3. Stop and restart the backend after changing the file:
-
-   ```powershell
-   # From the repository root; stop the old server with Ctrl+C first.
-   python -m uvicorn backend.app.main:app --reload
-   ```
-
-4. Open `http://localhost:5500`, sign in, open **AI Assistant**, and send a simple question. Then select an uploaded document and ask a question grounded in it, or use one of the summary/revision/practice-question suggestions. A successful response should appear in the conversation; the backend also supports document summaries, generated notes, and document-based quizzes.
-
-The assistant route is `POST /api/agent/chat` and requires an authenticated session plus CSRF token. The frontend displays the backend's safe configuration/provider errors and a typing indicator while waiting. The backend times out provider calls after 45 seconds; provider credentials and raw provider error bodies are not returned to the browser. If a key is absent, the API returns `503` with a setup message. Provider/network errors return a sanitized `502`.
-
-### Optional Amazon Bedrock and S3 adapters
-
-The Bedrock adapter uses the AWS SDK credential provider chain (for example, an AWS profile for local development or an execution role in deployment); it does not use or expose a static AWS key in frontend code. Configure:
+The OpenAI-compatible provider uses `{LLM_BASE_URL}/chat/completions`. For OpenAI, the template URL is `https://api.openai.com/v1`; choose a model enabled for your account.
 
 ```dotenv
-LLM_PROVIDER=bedrock
-LLM_MODEL=your-enabled-bedrock-model-id
-AWS_REGION=ap-south-1
+LLM_PROVIDER=openai_compatible
+LLM_API_KEY=your-provider-key
+LLM_MODEL=provider-model-id
+LLM_BASE_URL=https://api.openai.com/v1
 ```
 
-For S3 document storage, create a private bucket first and configure `DOCUMENT_STORAGE_BACKEND=s3` and `S3_BUCKET=your-private-bucket`. The adapter stores objects under `users/{user_id}/documents/{document_id}/...`, requests server-side encryption, and checks the owner prefix for reads/deletes. Grant the application identity only the required bucket object actions and scope them to the application prefix. These adapters have automated mock tests; no live AWS account or deployment was available for end-to-end verification.
+Restart Uvicorn after changing the environment. Sign in, open **AI Assistant**, and send a question. To ground an answer in a file, upload the document and select it in the assistant. When provider credentials are absent or a provider fails, the API returns a configuration/provider error rather than fabricated AI output. Keep keys on the backend; never place them in frontend code.
+
+### Optional AWS and email integrations
+
+For Bedrock, set `LLM_PROVIDER=bedrock`, `LLM_MODEL` to an enabled Bedrock model ID, and `AWS_REGION`; the AWS SDK credential chain supplies identity. For S3, set `DOCUMENT_STORAGE_BACKEND=s3` and `S3_BUCKET` to an existing private bucket. The adapter scopes document objects to the user's prefix. For password-reset mail, configure `EMAIL_PROVIDER=sendgrid`, `EMAIL_API_KEY`, and `EMAIL_FROM`.
+
+The AWS adapters have automated mock coverage; live AWS and SendGrid accounts are required to verify those external integrations.
+
+## Docker Compose
+
+The Compose setup runs the FastAPI service and an Nginx-served frontend. `backend/.env` must exist because it is referenced by the Compose file.
+
+```powershell
+Copy-Item backend\.env.example backend\.env
+docker compose up --build
+```
+
+The frontend is served on port 5500 and the API on port 8000. Docker named volumes persist the database and uploaded originals. Replace development secrets and configure HTTPS and secure cookies before production use.
 
 ## Tests and checks
 
 From the repository root:
 
 ```powershell
-python -m py_compile backend\main.py
 python -m pytest backend\tests -q
-```
-
-Run JavaScript syntax checks with Node:
-
-```powershell
 Get-ChildItem frontend\js\*.js | ForEach-Object { node --check $_.FullName }
+node --check frontend\service-worker.js
 ```
 
-The automated API suite covers CSRF, account creation/login/logout, expired and invalid sessions, salted password hashes, duplicate registration, user isolation, persisted settings, task XP idempotency, allowed and invalid uploads, download/deletion ownership, server-side quiz and game grading, password-reset invalidation, missing AI credentials, learning paths, flashcard reviews, mind maps, exam readiness, coding submissions, career roadmaps, study rooms, community reports, Learning Twin feedback, and teacher/admin permissions. Run the browser workflow in a modern browser for visual and JavaScript interaction testing.
-
-## Deployment and maintenance additions
-
-- **Docker Compose** starts the FastAPI service and an Nginx-served frontend. Copy `backend\.env.example` to `backend\.env` before starting; Docker named volumes persist the database and uploaded files.
-
-  ```powershell
-  Copy-Item backend\.env.example backend\.env
-  docker compose up --build
-  ```
-
-- **SQLite backup helper** copies the configured database file to a timestamped backup. Defaults are `qurio.db` and `backups`; override either path with command-line arguments:
-
-  ```powershell
-  python scripts\backup_sqlite.py qurio.db backups
-  ```
-
-- **GitHub Actions CI** runs on pushes and pull requests. It installs backend dependencies, compiles the Python package, runs the API tests, and checks frontend JavaScript syntax.
+The API tests cover authentication, CSRF, session expiration, account isolation, uploads, AI-provider errors, server-side quiz/game grading, new learning tools, Learning Twin, community/study rooms, and role-protected classroom/admin routes. GitHub Actions runs backend compilation and tests plus frontend JavaScript syntax checks on pushes and pull requests.
 
 ## Troubleshooting
 
-- **`Cannot connect to the QURIO AI backend`**: confirm FastAPI is listening on `localhost:8000` and that `frontend/js/config.js` uses the same origin.
-- **CSRF validation failures**: load `/api/auth/csrf` or send any registration/login request only after the frontend API client has initialized its CSRF cookie and header. Do not reuse tokens from an older browser session.
-- **CORS errors**: set `FRONTEND_ORIGIN` to the exact frontend origin, including scheme and port, then restart the backend.
-- **AI features return `503`**: confirm `backend\.env` exists, contains a non-empty `LLM_API_KEY`, and has a provider-supported `LLM_MODEL` and OpenAI-compatible `LLM_BASE_URL`; restart Uvicorn after edits. Never paste the key into frontend code or logs.
-- **AI features return `502`**: verify the provider is reachable, that the URL is the base URL (not the full `/chat/completions` path), and that the model is enabled for the key. The backend intentionally hides raw provider errors and credentials.
-- **Password-reset email is not delivered**: verify `EMAIL_PROVIDER`, SendGrid key/sender, and `RESET_PASSWORD_URL`. Reset delivery is intentionally indistinguishable to anonymous users.
-- **Database state**: persistent SQLite is at `qurio.db` in the repository root by default. Back up the database before upgrading or moving environments; do not commit it.
+- **Cannot connect to the backend:** confirm Uvicorn is listening on port 8000 and `frontend/js/config.js` points to the same API host.
+- **CORS or session-cookie errors:** use the same hostname consistently and set `FRONTEND_ORIGIN` (or `FRONTEND_ORIGINS`) to the exact frontend origin, including scheme and port.
+- **AI returns `503`:** configure a non-empty `LLM_API_KEY`, a supported provider, model, and base URL, then restart the backend.
+- **AI returns `502`:** check provider availability and model access. The API intentionally hides credentials and raw provider error bodies.
+- **Reset email is not delivered:** check the SendGrid provider, API key, sender address, and `RESET_PASSWORD_URL`. Email delivery is disabled unless configured.
+- **Scanned PDF text is missing:** install Tesseract and the language packs listed in `OCR_LANGUAGES` on the backend host.
 
-## Production preparation
+## Security, privacy, and implementation boundaries
 
-1. Set `APP_ENV=production`, a strong `SECRET_KEY`, `SESSION_COOKIE_SECURE=true`, and exact `FRONTEND_ORIGIN`. Never use the development secret or commit `.env`.
-2. Configure provider and SendGrid credentials through the deployment platform's secret manager.
-3. Terminate HTTPS at a trusted reverse proxy and serve the frontend over HTTPS. Restrict proxy access to the API process.
-4. Use persistent storage for `DATABASE_URL`'s SQLite file and back it up. SQLite is intended for a single-node deployment; use a managed database and a migration plan before scaling across multiple workers/instances.
-5. Run without autoreload, for example `python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --workers 1`. Monitor logs and database backups; do not expose secrets or uploaded content in logs.
-6. Host `frontend/` as static files and set `window.QURIO_API_BASE_URL` before loading `js/config.js` when the API is not at the default URL.
+- Private documents and personal study records are checked against the signed-in owner. Classrooms, rooms, and admin APIs enforce membership or role requirements on the server.
+- AI prompts treat user and document text as untrusted input; common instruction-override patterns are flagged. This is a guardrail, not a guarantee that arbitrary documents are safe.
+- In the Coding Lab, submissions are structurally checked and saved; arbitrary code is never executed.
+- Study-room messages are persisted through REST requests; the app does not provide WebSocket-based live synchronization.
+- Community supports posting, listing, and reporting questions, not threaded answers or voting.
+- The Admin page displays summary counts. Role changes are exposed through a protected API route, not a role-editing interface in that page.
+- Optional Bedrock, S3, and SendGrid integrations require separately configured credentials/resources and have not been verified against live provider accounts.
+- Local offline lessons are stored unencrypted in browser IndexedDB. Use a device you control. Private documents, API responses, and chat history are excluded from the service-worker cache.
 
-## Solo developer workflow (Windows and VS Code)
+For production, set `APP_ENV=production`, use a unique `SECRET_KEY`, enable secure cookies over HTTPS, restrict CORS to the real frontend origin, and keep secrets in a deployment secret manager. SQLite is suitable for a single-node setup; plan a database migration before scaling across multiple workers or instances.
 
-Open the one repository in VS Code with `code .`, then use the integrated PowerShell terminal. Start the API with `python -m uvicorn backend.app.main:app --reload` and serve the frontend in a second terminal with `python -m http.server 5500 --directory frontend`. Open `http://localhost:5500`, sign in, and select the presentation under **Settings**. Use `python -m pytest backend\tests -q` and `Get-ChildItem frontend\js\*.js | ForEach-Object { node --check $_.FullName }` before considering a phase verified.
+## Back up the local database
+
+The helper copies a SQLite database to a timestamped file. Defaults are `qurio.db` and `backups`:
+
+```powershell
+python scripts\backup_sqlite.py qurio.db backups
+```
+
+Back up before upgrades or moving environments. Do not commit the database, user uploads, or generated backups.
+
+## Contributing and license
+
+Contributions and suggestions are welcome. Test affected behavior and keep API request/response changes consistent with [API_CONTRACT.md](./API_CONTRACT.md). Do not submit credentials, private user data, database files, or uploaded documents.
+
+No `LICENSE` file is currently present. Usage and redistribution rights are therefore not specified by a project license.
+
+---
+
+<p align="center"><strong>QURIO AI</strong><br>Learn Smarter. Practice Better. Grow Faster.</p>
