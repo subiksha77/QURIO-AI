@@ -12,6 +12,8 @@ document.addEventListener("DOMContentLoaded", () => {
   QurioAPI.getSettings().then(settings => {
     const language = document.getElementById("quizLanguage");
     if (language && settings.language) language.value = settings.language;
+    const level = document.getElementById("quizLearnerLevel");
+    if (level && settings.learner_level) level.value = settings.learner_level;
   }).catch(() => {});
   document.getElementById("generateQuiz").addEventListener("click", generateQuiz);
 
@@ -39,11 +41,16 @@ document.addEventListener("DOMContentLoaded", () => {
       quizTopic = topic;
       const language = document.getElementById("quizLanguage").value;
       const difficulty = document.getElementById("quizDifficulty").value;
+      const learnerLevelEl = document.getElementById("quizLearnerLevel");
+      const learner_level = learnerLevelEl
+        ? learnerLevelEl.value
+        : (localStorage.getItem("qurio-learner-level") || "intermediate");
       const result = await QurioAPI.generateQuiz({
         document_id: select.value,
         topic,
         language,
-        difficulty
+        difficulty,
+        learner_level
       });
       quizId = result?.quiz_id || "";
       questions = result?.questions || [];

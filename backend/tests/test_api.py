@@ -415,6 +415,11 @@ def test_user_scoped_tasks_settings_motivation_progress_and_games(client):
     assert client.get("/api/games", headers=headers).json()["games"] == [
         "quick", "scramble", "number", "memory", "focus",
         "sequence", "category", "sorting",
+        "sudoku", "word_search", "pattern_recall", "quick_math",
+        "maze", "reaction", "word_scramble", "number_memory",
+        "odd_one_out", "tower_of_hanoi", "color_confusion",
+        "tangram", "light_connect", "crossword", "sequence_prediction",
+        "water_sort", "jigsaw", "dual_n_back", "rapid_quiz",
     ]
     game_id = game.json()["id"]
     assert client.post(f"/api/games/sessions/{game_id}/submit", json={
@@ -633,6 +638,60 @@ def test_provider_free_document_generation_and_unique_games(client):
         game = client.post("/api/games/sessions", json={"game_type": game_type}, headers=headers)
         assert game.status_code == 201
         assert game.json()["session_id"]
+
+    new_brain_games = (
+        "sudoku", "word_search", "pattern_recall", "quick_math",
+        "maze", "reaction", "word_scramble", "number_memory",
+        "odd_one_out", "tower_of_hanoi", "color_confusion",
+        "tangram", "light_connect", "crossword", "sequence_prediction",
+        "water_sort", "jigsaw", "dual_n_back", "rapid_quiz",
+    )
+    # Puzzle games return specialised payloads; MCQ games return a questions list.
+    puzzle_games = {"sudoku", "word_search", "maze", "tangram", "jigsaw"}
+    mcq_games = set(new_brain_games) - puzzle_games
+
+    for game_type in new_brain_games:
+        game = client.post("/api/games/sessions", json={
+            "game_type": game_type,
+            "difficulty": "easy",
+        }, headers=headers)
+        assert game.status_code == 201, f"{game_type} session failed: {game.json()}"
+        assert game.json()["difficulty"] == "easy"
+        assert game.json()["session_id"]
+
+    for game_type in mcq_games:
+        game = client.post("/api/games/sessions", json={
+            "game_type": game_type,
+            "difficulty": "easy",
+        }, headers=headers)
+        assert game.status_code == 201
+        assert len(game.json()["questions"]) >= 3, f"{game_type} should return ≥3 questions on easy"
+
+    # Verify puzzle-specific response keys
+    sudoku_game = client.post("/api/games/sessions", json={"game_type": "sudoku", "difficulty": "easy"}, headers=headers)
+    assert sudoku_game.status_code == 201
+    board = sudoku_game.json()["board"]
+    assert len(board) == 9 and len(board[0]) == 9
+
+    ws_game = client.post("/api/games/sessions", json={"game_type": "word_search", "difficulty": "easy"}, headers=headers)
+    assert ws_game.status_code == 201
+    assert isinstance(ws_game.json()["grid"], list)
+    assert isinstance(ws_game.json()["words"], list)
+
+    maze_game = client.post("/api/games/sessions", json={"game_type": "maze", "difficulty": "easy"}, headers=headers)
+    assert maze_game.status_code == 201
+    assert "grid" in maze_game.json()
+    assert "start" in maze_game.json()
+    assert "end" in maze_game.json()
+
+    tangram_game = client.post("/api/games/sessions", json={"game_type": "tangram", "difficulty": "easy"}, headers=headers)
+    assert tangram_game.status_code == 201
+    assert len(tangram_game.json()["pieces"]) == 7
+
+    jigsaw_game = client.post("/api/games/sessions", json={"game_type": "jigsaw", "difficulty": "easy"}, headers=headers)
+    assert jigsaw_game.status_code == 201
+    assert isinstance(jigsaw_game.json()["tiles"], list)
+    assert jigsaw_game.json()["grid_size"] == 3  # easy = 3×3
 
 
 def test_document_agents_notes_and_server_scored_quiz(client, monkeypatch):
@@ -963,3 +1022,5 @@ def test_frontend_origins_include_localhost_and_loopback(client):
 
     assert "http://localhost:5500" in config.FRONTEND_ORIGINS
     assert "http://127.0.0.1:5500" in config.FRONTEND_ORIGINS
+    assert "http://localhost:4173" in config.FRONTEND_ORIGINS
+    assert "http://127.0.0.1:4173" in config.FRONTEND_ORIGINS

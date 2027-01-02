@@ -30,10 +30,18 @@ def public_note(note: models.Note) -> dict:
 
 
 @router.get("")
-def list_notes(user: models.User = Depends(current_user), db: Session = Depends(get_db)):
-    notes = db.scalars(select(models.Note).where(
-        models.Note.user_id == user.id
-    ).order_by(models.Note.updated_at.desc())).all()
+def list_notes(
+    user: models.User = Depends(current_user),
+    db: Session = Depends(get_db),
+    search: str | None = None,
+):
+    query = select(models.Note).where(models.Note.user_id == user.id)
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        query = query.where(
+            models.Note.title.ilike(term) | models.Note.content.ilike(term)
+        )
+    notes = db.scalars(query.order_by(models.Note.updated_at.desc())).all()
     return {"notes": [public_note(note) for note in notes]}
 
 

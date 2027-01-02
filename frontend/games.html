@@ -1,3 +1,112 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Brain Games — QURIO AI</title><link rel="stylesheet" href="css/style.css?v=theme-light-2"><link rel="stylesheet" href="css/components.css?v=theme-light-2"><link rel="stylesheet" href="css/responsive.css?v=theme-light-2"><style>.game-tabs{display:flex;gap:8px;margin-bottom:18px;overflow-x:auto}.game-tab{white-space:nowrap}.game-tab.active{background:var(--primary);color:white}.game-stage{min-height:440px}.memory-grid{display:grid;grid-template-columns:repeat(4,92px);justify-content:center;gap:10px}.memory-card{aspect-ratio:1;border:0;border-radius:14px;background:var(--surface-3);color:transparent;font-size:26px;font-weight:800}.memory-card.flipped,.memory-card.matched{background:linear-gradient(135deg,var(--primary),var(--primary-2));color:white}.game-toolbar{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:18px}.quiz-options{display:grid;grid-template-columns:1fr 1fr;gap:10px}.game-answer.correct{border-color:var(--success);background:rgba(67,212,155,.12)}.game-answer.wrong{border-color:var(--danger);background:rgba(255,113,133,.12)}.focus-time{font-family:Manrope,sans-serif;font-size:72px;text-align:center;letter-spacing:-3px}.number-question{text-align:center;font-family:Manrope,sans-serif;font-size:48px}.scramble-word{font-family:Manrope,sans-serif;font-size:38px;text-align:center;letter-spacing:8px}@media(max-width:560px){.memory-grid{grid-template-columns:repeat(4,70px)}.quiz-options{grid-template-columns:1fr}.focus-time{font-size:56px}}</style></head>
-<body><main class="main"><header class="page-header"><div><span class="eyebrow">Learning playground</span><h1>Brain Games</h1><p>Train focus and recall while you take a study break.</p></div></header><div class="game-tabs" id="gameTabs"><button class="btn btn-secondary game-tab active" data-game="memory">Memory Match</button><button class="btn btn-secondary game-tab" data-game="quick">Quick Quiz</button><button class="btn btn-secondary game-tab" data-game="scramble">Word Scramble</button><button class="btn btn-secondary game-tab" data-game="focus">Focus Sprint</button><button class="btn btn-secondary game-tab" data-game="number">Number Challenge</button><button class="btn btn-secondary game-tab" data-game="sequence">Pattern Sequence</button><button class="btn btn-secondary game-tab" data-game="category">Category Hunter</button><button class="btn btn-secondary game-tab" data-game="sorting">Order It</button></div><section class="card game-stage"><div class="card-body" id="gameStage"></div></section></main>
-<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script><script src="js/config.js"></script><script src="js/api.js?v=2"></script><script src="js/app.js?v=2"></script><script src="js/games.js?v=3"></script></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Brain Arena — QURIO AI</title><link rel="stylesheet" href="css/style.css?v=brain-arena-2"><link rel="stylesheet" href="css/components.css?v=brain-arena-2"><link rel="stylesheet" href="css/responsive.css?v=brain-arena-2"><style>
+/* ── Shell ───────────────────────────────────────────────────────────────── */
+.brain-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;margin-bottom:18px}
+.brain-search{max-width:360px}.difficulty-select{max-width:180px}
+.category-tabs,.game-tabs{display:flex;gap:8px;margin-bottom:12px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.category-tab,.game-tab{white-space:nowrap}
+.category-tab.active,.game-tab.active{background:var(--primary);color:white}
+.game-stage{min-height:440px}.arena-card{max-width:820px;margin:auto}
+.arena-progress{height:6px;border-radius:999px;background:var(--surface-3);overflow:hidden;margin-bottom:18px}
+.arena-progress span{display:block;height:100%;background:linear-gradient(90deg,var(--primary),var(--cyan));transition:width .3s}
+.game-toolbar{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:18px}
+
+/* ── Memory ──────────────────────────────────────────────────────────────── */
+.memory-grid{display:grid;grid-template-columns:repeat(4,92px);justify-content:center;gap:10px}
+.memory-card{aspect-ratio:1;border:0;border-radius:14px;background:var(--surface-3);color:transparent;font-size:26px;font-weight:800;transition:.15s}
+.memory-card.flipped,.memory-card.matched{background:linear-gradient(135deg,var(--primary),var(--primary-2));color:white}
+.memory-card.matched{opacity:.6;cursor:default}
+
+/* ── MCQ options ─────────────────────────────────────────────────────────── */
+.quiz-options{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.game-answer{text-align:left;min-height:52px;padding:10px 14px;line-height:1.4}
+.game-answer:not(:disabled):hover{border-color:var(--primary)}
+
+/* ── Reaction ────────────────────────────────────────────────────────────── */
+.reaction-zone{min-height:240px;border-radius:18px;background:var(--surface-3);display:grid;place-items:center;text-align:center;cursor:pointer;user-select:none;transition:background .25s}
+.reaction-zone.ready{background:rgba(255,113,133,.18)}.reaction-zone.go{background:rgba(67,212,155,.22)}
+
+/* ── Sudoku ──────────────────────────────────────────────────────────────── */
+.sudoku-grid{display:grid;grid-template-columns:repeat(9,44px);justify-content:center;gap:2px;border:2px solid var(--primary);padding:2px;border-radius:8px}
+.sudoku-cell{width:44px;height:44px;border:1px solid var(--border);border-radius:4px;background:var(--surface-2);color:var(--text);text-align:center;font-size:18px;font-weight:700;outline:none;padding:0}
+.sudoku-cell.given{background:var(--surface-3);color:var(--primary);cursor:default}
+.sudoku-cell:focus{border-color:var(--primary);background:rgba(139,124,246,.1)}
+.sudoku-cell.conflict{border-color:var(--danger);background:rgba(255,113,133,.12);color:var(--danger)}
+
+/* ── Word Search ─────────────────────────────────────────────────────────── */
+.ws-layout{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+.ws-grid{display:grid;grid-template-columns:repeat(var(--ws-size),32px);gap:2px;user-select:none;touch-action:none}
+.ws-cell{width:32px;height:32px;border:1px solid var(--border);border-radius:5px;background:var(--surface-2);color:var(--text);font-weight:700;font-size:13px;display:grid;place-items:center;cursor:pointer;transition:.1s;padding:0}
+.ws-cell.selecting{background:rgba(139,124,246,.35);border-color:var(--primary)}
+.ws-cell.matched-cell{background:rgba(67,212,155,.25);border-color:var(--success);color:var(--success)}
+.ws-wordlist{display:flex;flex-direction:column;gap:6px;min-width:120px}
+.ws-word{font-weight:700;font-size:13px;padding:4px 8px;border-radius:6px;background:var(--surface-2);color:var(--text)}
+.ws-word.found{text-decoration:line-through;color:var(--success);background:rgba(67,212,155,.1)}
+
+/* ── Maze ────────────────────────────────────────────────────────────────── */
+.maze-grid{display:grid;grid-template-columns:repeat(var(--maze-cols),auto);justify-content:center;gap:0;border:2px solid var(--border);width:fit-content;margin:auto;border-radius:4px;overflow:hidden}
+.maze-cell{width:calc(min(460px,90vw) / var(--maze-cols));aspect-ratio:1;background:var(--surface-2)}
+.maze-cell.wall{background:var(--surface-3)}
+.maze-cell.player{background:var(--primary);border-radius:50%;box-shadow:0 0 8px var(--primary)}
+.maze-cell.exit{background:var(--success);font-size:0;position:relative}
+.maze-cell.exit::after{content:"🚪";position:absolute;inset:0;display:grid;place-items:center;font-size:14px}
+.maze-cell.start{background:rgba(247,185,85,.3)}
+.maze-cell.visited{background:rgba(139,124,246,.1)}
+.maze-controls{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:14px}
+.maze-btn{width:44px;height:44px;padding:0;font-size:18px;min-height:0}
+
+/* ── Tangram ─────────────────────────────────────────────────────────────── */
+.tangram-layout{display:flex;gap:20px;flex-wrap:wrap}
+.tangram-left{display:flex;flex-direction:column;min-width:140px}
+.tangram-right{flex:1;min-width:260px}
+.tangram-tray{display:flex;flex-wrap:wrap;gap:8px;padding:10px;background:var(--surface-2);border-radius:10px;min-height:60px}
+.tangram-piece{width:56px;height:56px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:grab;border:2px solid transparent;transition:.15s}
+.tangram-piece:hover{border-color:white;transform:scale(1.05)}
+.tangram-target{border:1px solid var(--border);border-radius:8px;background:var(--surface-2)}
+.tangram-board{display:grid;grid-template-columns:repeat(var(--tg-cols),var(--tg-slot));gap:2px;background:var(--surface-2);padding:6px;border-radius:10px;width:fit-content;max-width:100%}
+.tangram-slot{width:var(--tg-slot);height:var(--tg-slot);border:1px dashed var(--border);border-radius:6px;transition:.1s}
+.tangram-slot.drag-over{border-color:var(--primary);background:rgba(139,124,246,.1)}
+.tangram-slot.occupied{border-style:solid;border-color:var(--border)}
+
+/* ── Jigsaw ──────────────────────────────────────────────────────────────── */
+.jigsaw-grid{display:grid;grid-template-columns:repeat(var(--js-size),1fr);gap:4px;max-width:min(460px,90vw);margin:auto}
+.jigsaw-cell{aspect-ratio:1;border:2px dashed var(--border);border-radius:8px;display:grid;place-items:center;background:var(--surface-2);transition:.1s;min-width:0}
+.jigsaw-cell.drag-over{border-color:var(--primary);background:rgba(139,124,246,.1)}
+.jigsaw-tile{font-size:clamp(22px,5vw,36px);cursor:grab;user-select:none;transition:.15s;display:grid;place-items:center;width:100%;height:100%;border-radius:6px}
+.jigsaw-tile:hover{transform:scale(1.12)}
+.jigsaw-tile.dragging{opacity:.45}
+
+/* ── Responsive ──────────────────────────────────────────────────────────── */
+@media(max-width:620px){
+  .brain-toolbar{grid-template-columns:1fr}
+  .difficulty-select{max-width:none}
+  .memory-grid{grid-template-columns:repeat(4,70px)}
+  .quiz-options{grid-template-columns:1fr}
+  .sudoku-grid{grid-template-columns:repeat(9,34px)}
+  .sudoku-cell{width:34px;height:34px;font-size:14px}
+  .ws-grid{grid-template-columns:repeat(var(--ws-size),26px)}
+  .ws-cell{width:26px;height:26px;font-size:11px}
+  .tangram-board{grid-template-columns:repeat(var(--tg-cols),48px)}
+  .tangram-slot{width:48px;height:48px}
+}
+</style></head>
+<body><main class="main"><header class="page-header"><div><span class="eyebrow">Brain Arena</span><h1>20 Brain Games</h1><p>Train memory, logic, focus, words and visual thinking.</p></div></header>
+<section class="brain-toolbar">
+  <div>
+    <div class="category-tabs" id="categoryTabs"></div>
+    <input id="gameSearch" class="search-input brain-search" type="search" placeholder="Search 20 games…" aria-label="Search brain games">
+  </div>
+  <select id="difficultySelect" class="search-input difficulty-select" aria-label="Difficulty">
+    <option value="easy">Easy</option>
+    <option value="medium" selected>Medium</option>
+    <option value="hard">Hard</option>
+  </select>
+</section>
+<div class="game-tabs" id="gameTabs"></div>
+<section class="card game-stage"><div class="card-body" id="gameStage"></div></section>
+</main>
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/api.js?v=brain-arena-3"></script>
+<script src="js/app.js?v=brain-arena-3"></script>
+<script src="js/games.js?v=brain-arena-3"></script>
+</body></html>

@@ -1,7 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" role="img" aria-label="QURIO AI mark">
-  <circle cx="27" cy="28" r="17" fill="none" stroke="#fff" stroke-width="4"/>
-  <path d="M37.5 39.5 44 46" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
-  <path d="M17 25c4.1-1.6 7.7-.8 10.7 2.2 3-3 6.6-3.8 10.7-2.2v9.7c-4.1-1.6-7.7-.8-10.7 2.2-3-3-6.6-3.8-10.7-2.2z" fill="none" stroke="#38BDF8" stroke-linejoin="round" stroke-width="1.8"/>
-  <path d="M27.7 27.3v9.9" fill="none" stroke="#38BDF8" stroke-width="1.6"/>
-  <path d="m43 8 1.8 4.2L49 14l-4.2 1.8L43 20l-1.8-4.2L37 14l4.2-1.8z" fill="#38BDF8"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" fill="none" role="img" aria-label="QURIO AI blue, purple and white mark">
+  <defs>
+    <linearGradient id="qurio-ring" x1="10" y1="8" x2="44" y2="48" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset=".48" stop-color="#A5B4FC"/>
+      <stop offset="1" stop-color="#7C6CF2"/>
+    </linearGradient>
+    <linearGradient id="qurio-book" x1="17" y1="24" x2="39" y2="38" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset=".5" stop-color="#BFE7FF"/>
+      <stop offset="1" stop-color="#8B7CF6"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="27" cy="28" r="17" stroke="url(#qurio-ring)" stroke-width="4"/>
+  <path d="M37.5 39.5 44 46" stroke="#6D73F2" stroke-width="4" stroke-linecap="round"/>
+
+  <path d="M17 25C21.1 23.4 24.7 24.2 27.7 27.2C30.7 24.2 34.3 23.4 38.4 25V34.7C34.3 33.1 30.7 33.9 27.7 36.9C24.7 33.9 21.1 33.1 17 34.7Z"
+        fill="url(#qurio-book)" fill-opacity=".14" stroke="url(#qurio-book)" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M27.7 27.3V36.9" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" opacity=".92"/>
+
+  <path d="M43 7.5L44.7 11.8L49 13.5L44.7 15.2L43 19.5L41.3 15.2L37 13.5L41.3 11.8Z"
+        fill="#9F8FFF"/>
+  <circle cx="43" cy="13.5" r="1.5" fill="#FFFFFF"/>
 </svg>

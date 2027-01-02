@@ -52,7 +52,7 @@ window.QurioApp = (() => {
       ["notes", "notebook-tabs", "Notes"],
       ["planner", "calendar-days", "Study Planner"],
       ["quizzes", "swords", "Quiz Arena"],
-      ["games", "gamepad-2", "Brain Games"],
+      ["games", "gamepad-2", "Brain Arena"],
       ["motivation", "sun", "Daily Boost"],
       ["progress", "chart-no-axes-combined", "Progress"],
       ["security", "shield-check", "Security"]

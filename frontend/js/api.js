@@ -184,6 +184,7 @@ window.QurioAPI = (() => {
     startFocusTimer: id => request(`${API_ENDPOINTS.gameSessions}/${encodeURIComponent(id)}/start`, { method: "POST" }),
     pauseFocusTimer: id => request(`${API_ENDPOINTS.gameSessions}/${encodeURIComponent(id)}/pause`, { method: "POST" }),
     resetFocusTimer: id => request(`${API_ENDPOINTS.gameSessions}/${encodeURIComponent(id)}/reset`, { method: "POST" }),
-    completeGame: (id, payload) => request(`${API_ENDPOINTS.gameSessions}/${encodeURIComponent(id)}/complete`, { method: "POST", body: JSON.stringify(payload) })
+    completeGame: (id, payload) => request(`${API_ENDPOINTS.gameSessions}/${encodeURIComponent(id)}/complete`, { method: "POST", body: JSON.stringify(payload) }),
+    submitPuzzle: (id, payload) => request(`${API_ENDPOINTS.gameSessions}/${encodeURIComponent(id)}/puzzle-submit`, { method: "POST", body: JSON.stringify(payload) })
   };
 })();

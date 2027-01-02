@@ -301,8 +301,13 @@ class QuizSubmitRequest(StrictModel):
 class GameSessionCreate(StrictModel):
     game_type: Literal[
         "memory", "quick", "scramble", "focus", "number",
-        "sequence", "category", "sorting",
+        "sequence", "category", "sorting", "sudoku", "word_search",
+        "pattern_recall", "quick_math", "maze", "reaction", "word_scramble",
+        "number_memory", "odd_one_out", "tower_of_hanoi", "color_confusion",
+        "tangram", "light_connect", "crossword", "sequence_prediction",
+        "water_sort", "jigsaw", "dual_n_back", "rapid_quiz",
     ]
+    difficulty: Literal["easy", "medium", "hard"] = "medium"
 
 
 class SettingsUpdate(StrictModel):

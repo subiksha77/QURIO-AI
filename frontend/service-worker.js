@@ -1,5 +1,6 @@
-const CACHE_NAME = "qurio-app-shell-v9";
+const CACHE_NAME = "qurio-app-shell-v11";
 const APP_SHELL = [
+  "./assets/logo.svg",
   "./index.html",
   "./login.html",
   "./register.html",
@@ -36,7 +37,6 @@ const APP_SHELL = [
   "./css/dashboard.css",
   "./css/components.css",
   "./css/auth.css",
-  "./assets/logo.svg",
   "./js/config.js",
   "./js/api.js",
   "./js/app.js",

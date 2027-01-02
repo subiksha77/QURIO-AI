@@ -12,7 +12,10 @@ SECRET_KEY = os.getenv("SECRET_KEY", "")
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:5500").rstrip("/")
 FRONTEND_ORIGINS = [
     origin.strip().rstrip("/")
-    for origin in os.getenv("FRONTEND_ORIGINS", f"{FRONTEND_ORIGIN},http://127.0.0.1:5500").split(",")
+    for origin in os.getenv(
+        "FRONTEND_ORIGINS",
+        f"{FRONTEND_ORIGIN},http://127.0.0.1:5500,http://localhost:4173,http://127.0.0.1:4173",
+    ).split(",")
     if origin.strip()
 ]
 SESSION_IDLE_TIMEOUT_MINUTES = int(os.getenv("SESSION_IDLE_TIMEOUT_MINUTES", "60"))
